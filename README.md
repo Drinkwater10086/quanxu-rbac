@@ -34,14 +34,6 @@ WHERE parent_id IS NULL AND route IS NULL AND label = '系统管理'
                                    AND label = '系统管理') t);
 ```
 
-权限申请与审计模块的升级脚本同理：
-
-```powershell
-mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/migrations/001_request_module.sql
-```
-
-`001_request_module.sql` 补充 `REQUEST_SUBMIT` 权限码、角色关联、四个菜单和申请人查询索引。新增行由数据库分配主键，按权限码、角色码、菜单路由查找实际 ID（父级分组按「顶级 + 无路由 + 标签」查找），不覆盖任何既有记录，可重复执行，也能安全用于带有自定义权限或菜单的库。
-
 ## 功能与权限码
 
 | 菜单 | 路由 | 需要的权限码 | 说明 |
@@ -80,4 +72,5 @@ mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < 
 - 审批通过时在同一事务内条件更新 `PENDING → APPROVED`、写入唯一 `personal_grant`、记录 `REQUEST_APPROVED`；更新行数不为 1 时回滚。拒绝只推进状态并记录 `REQUEST_REJECTED`。
 - 授权到期时间按本机时区录入、以 UTC 存储；到期或撤销后只移除个人来源，角色仍授予同一权限时继续有效。撤销记录 `GRANT_REVOKED`。
 - 审计查询按操作者、动作、结果和时间范围（左闭右开）组合过滤，最多返回 500 条，不记录密码或连接凭据。
+- 已有库升级执行 `sql/migrations/001_request_module.sql`：补充 `REQUEST_SUBMIT` 权限码、角色关联、四个菜单和申请人查询索引。新增行由数据库分配主键，按权限码、角色码、菜单路由查找实际 ID（父级分组按「顶级 + 无路由 + 标签」查找），不覆盖既有记录，可重复执行。
 - 暂定假设（待小组统一）：已通过角色或有效个人授权拥有的权限不出现在可申请列表；审批与授权管理共用 `REQUEST_REVIEW`；失败操作暂不写失败审计。
