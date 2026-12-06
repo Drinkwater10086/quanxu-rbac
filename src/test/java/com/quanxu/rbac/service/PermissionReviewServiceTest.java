@@ -31,7 +31,7 @@ class PermissionReviewServiceTest {
         fixture.reset();
         var requestDao = new PermissionRequestDao();
         var audit = new AuditService();
-        requests = new PermissionRequestService(fixture.database, fixture.permissionDao, requestDao, audit);
+        requests = new PermissionRequestService(fixture.database, fixture.permissionDao, fixture.permissions, requestDao, audit);
         reviews = new PermissionReviewService(fixture.database, requestDao, new PersonalGrantDao(),
                 fixture.permissions, audit);
     }
@@ -101,5 +101,97 @@ class PermissionReviewServiceTest {
         assertThrows(IllegalArgumentException.class, () -> reviews.approve(admin, requestId, past));
         assertTrue(requests.myRequests(alice).stream()
                 .anyMatch(item -> item.id() == requestId && "PENDING".equals(item.status())));
+    }
+
+    @Test
+    @DisplayName("已拥有该权限时不能再次提交申请")
+    void cannotSubmitAlreadyOwnedPermission() throws Exception {
+        var alice = fixture.alice();
+        var admin = fixture.admin();
+        var permission = requests.requestablePermissions(alice).get(0);
+        long requestId = requests.submit(alice, permission.id(), "首次申请");
+        reviews.approve(admin, requestId, null);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> requests.submit(alice, permission.id(), "重复申请"));
+    }
+
+    @Test
+    @DisplayName("同一账号同一权限的第二条待审批申请不能再获批")
+    void secondRequestForSamePermissionIsRejected() throws Exception {
+        var alice = fixture.alice();
+        var admin = fixture.admin();
+        var permission = requests.requestablePermissions(alice).get(0);
+        long first = requests.submit(alice, permission.id(), "第一条");
+        reviews.approve(admin, first, null);
+
+        fixture.exec("INSERT INTO permission_request"
+                + " (applicant_id, permission_id, status, reason, submitted_at)"
+                + " VALUES (" + fixture.userId("demo_alice") + ", " + permission.id()
+                + ", 'PENDING', '历史重复申请', UTC_TIMESTAMP(6))");
+        long second = pendingIdByReason(admin, "历史重复申请");
+
+        assertThrows(IllegalArgumentException.class, () -> reviews.approve(admin, second, null));
+        assertEquals(1, fixture.count("SELECT COUNT(*) FROM personal_grant g"
+                + " JOIN permission_request r ON r.id = g.request_id"
+                + " WHERE r.applicant_id = " + fixture.userId("demo_alice")
+                + " AND r.permission_id = " + permission.id()));
+    }
+
+    @Test
+    @DisplayName("并发审批两条重复申请只生成一份有效授权")
+    void concurrentApprovalsProduceSingleGrant() throws Exception {
+        var admin = fixture.admin();
+        long aliceId = fixture.userId("demo_alice");
+        long permissionId = 4L;
+        fixture.exec(
+                "INSERT INTO permission_request (applicant_id, permission_id, status, reason, submitted_at)"
+                        + " VALUES (" + aliceId + ", " + permissionId + ", 'PENDING', '并发一', UTC_TIMESTAMP(6))",
+                "INSERT INTO permission_request (applicant_id, permission_id, status, reason, submitted_at)"
+                        + " VALUES (" + aliceId + ", " + permissionId + ", 'PENDING', '并发二', UTC_TIMESTAMP(6))");
+        long first = pendingIdByReason(admin, "并发一");
+        long second = pendingIdByReason(admin, "并发二");
+
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<Boolean> approveFirst = () -> {
+                start.await();
+                return approveQuietly(admin, first);
+            };
+            java.util.concurrent.Callable<Boolean> approveSecond = () -> {
+                start.await();
+                return approveQuietly(admin, second);
+            };
+            var firstFuture = pool.submit(approveFirst);
+            var secondFuture = pool.submit(approveSecond);
+            start.countDown();
+            int successes = (firstFuture.get() ? 1 : 0) + (secondFuture.get() ? 1 : 0);
+            assertEquals(1, successes, "并发审批应只有一个成功");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(1, fixture.count("SELECT COUNT(*) FROM personal_grant g"
+                + " JOIN permission_request r ON r.id = g.request_id"
+                + " WHERE r.applicant_id = " + aliceId + " AND r.permission_id = " + permissionId));
+    }
+
+    private boolean approveQuietly(Session reviewer, long requestId) {
+        try {
+            reviews.approve(reviewer, requestId, null);
+            return true;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        } catch (Exception exception) {
+            throw new RuntimeException(exception);
+        }
+    }
+
+    private long pendingIdByReason(Session admin, String reason) throws Exception {
+        return reviews.pendingRequests(admin).stream()
+                .filter(item -> reason.equals(item.reason()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("找不到待审批申请：" + reason))
+                .id();
     }
 }

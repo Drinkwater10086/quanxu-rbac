@@ -35,7 +35,7 @@ class PersonalGrantServiceTest {
         var audit = new AuditService();
         var requestDao = new PermissionRequestDao();
         var grantDao = new PersonalGrantDao();
-        requests = new PermissionRequestService(fixture.database, fixture.permissionDao, requestDao, audit);
+        requests = new PermissionRequestService(fixture.database, fixture.permissionDao, fixture.permissions, requestDao, audit);
         reviews = new PermissionReviewService(fixture.database, requestDao, grantDao,
                 fixture.permissions, audit);
         grants = new PersonalGrantService(fixture.database, grantDao, fixture.permissions, audit);

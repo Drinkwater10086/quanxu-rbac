@@ -30,7 +30,7 @@
 
 ## 测试
 
-`mvn test` 会跑 64 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
+`mvn test` 会跑 71 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
 
 界面用例不依赖桌面会话，会把三个面板渲染成 PNG 放到 `target/ui-render/`。
 
@@ -50,5 +50,6 @@
 - 审批通过时在同一事务内条件更新 `PENDING → APPROVED`、写入唯一 `personal_grant`、记录 `REQUEST_APPROVED`；更新行数不为 1 时回滚并提示「申请不存在或已被处理」。拒绝只推进状态并记录 `REQUEST_REJECTED`。
 - 授权到期时间按本机时区录入、以 UTC 存储；到期或撤销后只移除个人来源，角色仍授予同一权限时继续有效。撤销记录 `GRANT_REVOKED`。
 - 审计查询按操作者、动作、结果和时间范围（左闭右开）组合过滤，最多返回 500 条，不记录密码或连接凭据。
-- 迁移 `sql/migrations/001_permission_request_applicant_index.sql` 为按申请人查询补充索引，已有开发库需单独执行一次。
+- 迁移 `sql/migrations/001_request_module.sql` 面向已初始化的库：补充 `REQUEST_SUBMIT` 权限码、角色关联、四个菜单和申请人查询索引；脚本可重复执行，保留现有数据。新库直接执行 `schema.sql` + `seed.sql` 即可。
+- 重复申请策略：同一账号与同一权限同时最多一条待审批申请，且最多一份有效个人授权；审批事务内通过锁定申请行与账号行保证该约束，避免顺序或并发审批产生第二份有效授权。
 - 暂定假设（待小组统一）：已通过角色或有效个人授权拥有的权限不出现在可申请列表；允许对同一权限重复提交待审批申请；审批与授权管理共用 `REQUEST_REVIEW`。

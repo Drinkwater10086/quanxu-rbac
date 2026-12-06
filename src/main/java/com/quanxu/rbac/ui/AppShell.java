@@ -64,7 +64,7 @@ public final class AppShell {
         this.roles = new RoleService(database, new RoleDao(), new PermissionDao(), permissions, audit);
         this.assignments = new AssignmentService(database, new UserRoleDao(), new UserAdminDao(),
                 new RoleDao(), permissions, audit);
-        this.requests = new PermissionRequestService(database, new PermissionDao(), requestDao, audit);
+        this.requests = new PermissionRequestService(database, new PermissionDao(), permissions, requestDao, audit);
         this.reviews = new PermissionReviewService(database, requestDao, grantDao, permissions, audit);
         this.grants = new PersonalGrantService(database, grantDao, permissions, audit);
         this.audits = new AuditQueryService(database, new AuditLogDao(), permissions);

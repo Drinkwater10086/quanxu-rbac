@@ -65,4 +65,30 @@ public final class PersonalGrantDao {
             return statement.executeUpdate();
         }
     }
+
+    /**
+     * 判断同一账号和权限是否已有有效个人授权。
+     * 使用锁定读，避免在可重复读隔离级别下读到事务开始时的旧快照。
+     */
+    public boolean hasEffectiveGrant(Connection connection, long applicantId, long permissionId)
+            throws SQLException {
+        String sql = """
+                SELECT 1
+                FROM permission_request r
+                JOIN personal_grant g ON g.request_id = r.id
+                WHERE r.applicant_id = ? AND r.permission_id = ?
+                  AND r.status = 'APPROVED'
+                  AND g.revoked_at IS NULL
+                  AND (g.expires_at IS NULL OR g.expires_at > UTC_TIMESTAMP(6))
+                LIMIT 1
+                FOR UPDATE
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, applicantId);
+            statement.setLong(2, permissionId);
+            try (var rows = statement.executeQuery()) {
+                return rows.next();
+            }
+        }
+    }
 }

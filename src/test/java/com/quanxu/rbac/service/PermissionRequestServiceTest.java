@@ -29,7 +29,7 @@ class PermissionRequestServiceTest {
     void setUp() throws Exception {
         fixture.reset();
         service = new PermissionRequestService(fixture.database, fixture.permissionDao,
-                new PermissionRequestDao(), new AuditService());
+                fixture.permissions, new PermissionRequestDao(), new AuditService());
     }
 
     @Test
@@ -83,6 +83,47 @@ class PermissionRequestServiceTest {
         assertTrue(service.requestablePermissions(alice).stream()
                 .noneMatch(item -> "REQUEST_SUBMIT".equals(item.code())),
                 "USER 角色已有权限申请入口，不应再次出现在可申请列表");
+    }
+
+    @Test
+    @DisplayName("账号被停用后，旧会话的三个入口都被拒绝且不写数据")
+    void disabledAccountIsRejectedForAllEntries() throws Exception {
+        var alice = fixture.alice();
+        fixture.exec("UPDATE users SET status = 'DISABLED' WHERE id = " + fixture.userId("demo_alice"));
+
+        assertThrows(SecurityException.class, () -> service.requestablePermissions(alice));
+        assertThrows(SecurityException.class, () -> service.myRequests(alice));
+        assertThrows(SecurityException.class, () -> service.submit(alice, 1L, "停用后提交"));
+        assertEquals(0, fixture.count("SELECT COUNT(*) FROM permission_request"));
+        assertEquals(0, fixture.count("SELECT COUNT(*) FROM audit_log"
+                + " WHERE action = 'REQUEST_SUBMITTED'"));
+    }
+
+    @Test
+    @DisplayName("申请入口权限被收回后，旧会话同样被拒绝")
+    void revokedSubmitPermissionIsRejected() throws Exception {
+        var alice = fixture.alice();
+        fixture.exec("DELETE FROM role_permission WHERE role_id = 2 AND permission_id = 7");
+
+        assertThrows(SecurityException.class, () -> service.requestablePermissions(alice));
+        assertThrows(SecurityException.class, () -> service.myRequests(alice));
+        assertThrows(SecurityException.class, () -> service.submit(alice, 1L, "收回权限后提交"));
+        assertEquals(0, fixture.count("SELECT COUNT(*) FROM permission_request"));
+        assertEquals(0, fixture.count("SELECT COUNT(*) FROM audit_log"
+                + " WHERE action = 'REQUEST_SUBMITTED'"));
+    }
+
+    @Test
+    @DisplayName("同一账号与权限已有待审批申请时不能重复提交")
+    void duplicatePendingRequestIsRejected() throws Exception {
+        var alice = fixture.alice();
+        var permission = service.requestablePermissions(alice).get(0);
+        service.submit(alice, permission.id(), "第一次提交");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.submit(alice, permission.id(), "第二次提交"));
+        assertEquals(1, fixture.count("SELECT COUNT(*) FROM permission_request"
+                + " WHERE applicant_id = " + fixture.userId("demo_alice")));
     }
 
     @Test

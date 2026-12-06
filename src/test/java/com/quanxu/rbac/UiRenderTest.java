@@ -78,7 +78,7 @@ class UiRenderTest {
     void rendersRequestPanel() throws Exception {
         var audit = new AuditService();
         var service = new PermissionRequestService(fixture.database, fixture.permissionDao,
-                new PermissionRequestDao(), audit);
+                fixture.permissions, new PermissionRequestDao(), audit);
         render("request-panel.png", new RequestPanel(admin, service));
     }
 

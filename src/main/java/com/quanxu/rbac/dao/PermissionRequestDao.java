@@ -7,8 +7,11 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public final class PermissionRequestDao {
+    public record PendingTarget(long applicantId, long permissionId) {}
+
     public long insertPending(Connection connection, long applicantId, long permissionId, String reason)
             throws SQLException {
         String sql = """
@@ -47,6 +50,54 @@ public final class PermissionRequestDao {
                         rows.getObject("submitted_at", java.time.LocalDateTime.class)));
             }
             return List.copyOf(items);
+        }
+    }
+
+    /** 锁定待审批申请行，返回申请人及权限项，用于在审批事务内做重复授权检查。 */
+    public Optional<PendingTarget> lockPendingTarget(Connection connection, long requestId)
+            throws SQLException {
+        String sql = """
+                SELECT applicant_id, permission_id
+                FROM permission_request
+                WHERE id = ? AND status = 'PENDING'
+                FOR UPDATE
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, requestId);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new PendingTarget(rows.getLong("applicant_id"),
+                        rows.getLong("permission_id")));
+            }
+        }
+    }
+
+    public boolean hasPending(Connection connection, long applicantId, long permissionId)
+            throws SQLException {
+        String sql = """
+                SELECT 1 FROM permission_request
+                WHERE applicant_id = ? AND permission_id = ? AND status = 'PENDING'
+                LIMIT 1
+                FOR UPDATE
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, applicantId);
+            statement.setLong(2, permissionId);
+            try (var rows = statement.executeQuery()) {
+                return rows.next();
+            }
+        }
+    }
+
+    /** 锁定账号行，把同一账号的提交与审批串行化。 */
+    public void lockApplicant(Connection connection, long applicantId) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT id FROM users WHERE id = ? FOR UPDATE")) {
+            statement.setLong(1, applicantId);
+            try (var rows = statement.executeQuery()) {
+                rows.next();
+            }
         }
     }
 
