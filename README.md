@@ -13,3 +13,13 @@
 - 业务 Service 从可信 `Session` 取得操作者，在所属业务事务中先调用 `PermissionService.requirePermission(connection, session, permissionCode)`，再执行受保护操作。角色和个人授权以同一套规则计算。
 - 审批与审计模块可在同一 JDBC 事务中调用 `AuditService.record`。授权对象从 `permission_request` 取得，时间列使用 UTC。登录失败无可信操作者，`audit_log.actor_id` 可空，能匹配的账号作为审计目标。
 - 当前菜单路由 `demo.access` 用于联调权限规则。角色分配、审批和审计查询的页面路由随对应模块接入。
+
+## 权限申请（第一阶段）
+
+- 登录后点击主窗口的「权限申请」，选择权限项并填写理由，即可提交；下方表格显示本人的申请记录和状态。
+- 提交时申请人取自可信 `Session`，界面不传用户 ID；权限项校验、写入 `permission_request` 和成功审计 `REQUEST_SUBMITTED` 在同一个 JDBC 事务内完成，失败整体回滚。
+- 「我的申请」始终按当前会话的申请人过滤，因此同一角色的两个账号互相看不到对方的记录。
+- 迁移脚本 `sql/migrations/001_permission_request_applicant_index.sql` 为按申请人查询补充索引，在已有开发库上单独执行一次。
+- 暂定假设（待小组统一规则）：已通过角色或有效个人授权拥有的权限不出现在可申请列表；允许对同一权限重复提交待审批申请。审批、个人授权与授权到期/撤销属于后续阶段。
+- 集成测试使用 `config/db.local.properties` 指向的开发库，需先执行 `sql/schema.sql` 和 `sql/seed.sql`；缺少配置或演示账号时自动跳过。运行 `mvn -B test` 即可。
+

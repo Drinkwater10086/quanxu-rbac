@@ -2,6 +2,7 @@ package com.quanxu.rbac.ui;
 
 import com.quanxu.rbac.service.AuthService;
 import com.quanxu.rbac.service.MenuService;
+import com.quanxu.rbac.service.PermissionRequestService;
 import com.quanxu.rbac.service.Session;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
@@ -27,12 +28,15 @@ public final class LoginWindow {
     private final JFrame window = new JFrame("权序 · 用户角色权限管理系统");
     private final AuthService auth;
     private final MenuService menus;
+    private final PermissionRequestService requests;
     private final Runnable checkConnection;
     private Session session;
 
-    public LoginWindow(AuthService auth, MenuService menus, Runnable checkConnection) {
+    public LoginWindow(AuthService auth, MenuService menus, PermissionRequestService requests,
+                       Runnable checkConnection) {
         this.auth = auth;
         this.menus = menus;
+        this.requests = requests;
         this.checkConnection = checkConnection;
         window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         window.setSize(520, 250);
@@ -89,7 +93,9 @@ public final class LoginWindow {
         session = current;
         var status = new JLabel();
         var refresh = new JButton("刷新菜单");
+        var requestButton = new JButton("权限申请");
         var logout = new JButton("退出登录");
+        requestButton.addActionListener(event -> openRequestWindow(current));
         logout.addActionListener(event -> {
             current.logout();
             session = null;
@@ -107,6 +113,7 @@ public final class LoginWindow {
         });
         var buttons = new JPanel();
         buttons.add(refresh);
+        buttons.add(requestButton);
         buttons.add(logout);
         var content = new JPanel(new BorderLayout(8, 8));
         content.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -118,6 +125,18 @@ public final class LoginWindow {
         window.revalidate();
         window.repaint();
         refresh.doClick();
+    }
+
+    private void openRequestWindow(Session current) {
+        if (session != current) {
+            return;
+        }
+        var frame = new JFrame("权限申请 · " + current.username());
+        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        frame.setContentPane(new RequestPanel(current, requests));
+        frame.pack();
+        frame.setLocationRelativeTo(window);
+        frame.setVisible(true);
     }
 
     private void renderMenus(Session current, List<MenuService.Node> nodes, JLabel status, JButton refresh) {
