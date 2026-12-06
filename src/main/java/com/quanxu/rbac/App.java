@@ -1,6 +1,12 @@
 package com.quanxu.rbac;
 
 import com.quanxu.rbac.config.Database;
+import com.quanxu.rbac.dao.SecurityDao;
+import com.quanxu.rbac.service.AuditService;
+import com.quanxu.rbac.service.AuthService;
+import com.quanxu.rbac.service.MenuService;
+import com.quanxu.rbac.service.PermissionService;
+import com.quanxu.rbac.ui.LoginWindow;
 
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
@@ -25,11 +31,17 @@ public final class App {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(App::showWindow);
+        var database = new Database(Path.of("config", "db.local.properties"));
+        var dao = new SecurityDao();
+        var audit = new AuditService();
+        var permissions = new PermissionService(database, dao);
+        var auth = new AuthService(database, dao, audit);
+        var menus = new MenuService(database, dao, permissions, audit);
+        SwingUtilities.invokeLater(() ->
+                new LoginWindow(auth, menus, () -> showConnectionWindow(database)).showLogin());
     }
 
-    private static void showWindow() {
-        var database = new Database(Path.of("config", "db.local.properties"));
+    private static void showConnectionWindow(Database database) {
         var status = new JLabel("可检查本地数据库连接。");
         var checkButton = new JButton("检查数据库连接");
         checkButton.addActionListener(event -> {
@@ -77,7 +89,7 @@ public final class App {
         content.add(checkButton, BorderLayout.SOUTH);
 
         var window = new JFrame("权序 · 用户角色权限管理系统");
-        window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         window.setContentPane(content);
         window.setSize(520, 160);
         window.setLocationRelativeTo(null);
