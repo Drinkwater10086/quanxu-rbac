@@ -23,6 +23,7 @@ mysql.exe --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schem
 SELECT DATABASE();
 SOURCE sql/schema.sql;
 SOURCE sql/seed.sql;
+SOURCE sql/migrations/001_request_module.sql;
 ```
 
 **已有开发库升级**
@@ -35,7 +36,7 @@ SOURCE sql/migrations/001_admin_permissions.sql;
 SOURCE sql/migrations/001_request_module.sql;
 ```
 
-`001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE`、ADMIN 角色的授权及三个「系统管理」菜单。`001_request_module.sql` 补齐申请权限、角色关联、四个菜单及申请人查询索引。两份脚本按业务码匹配现有记录，可以重复执行。全新库通过种子脚本获得这些数据。
+`001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE`、ADMIN 角色的授权及三个「系统管理」菜单。`001_request_module.sql` 补齐申请权限、角色关联、四个菜单及申请人查询索引。两份脚本按业务码匹配现有记录，可以重复执行。全新库通过种子脚本获得权限和菜单数据，再通过 `001_request_module.sql` 创建申请人和提交时间的复合索引。
 
 
 如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会在写入前失败并报 `Check constraint 'system_menu_parent_must_be_unique' is violated`，事务整体回滚、不留半套数据。按下面两步处理后再重跑迁移。
