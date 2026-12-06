@@ -132,6 +132,8 @@ class RoleServiceTest {
         assertThrows(SecurityException.class, () -> fixture.roles.createRole(alice, "HACKER", "越权"));
         assertThrows(SecurityException.class,
                 () -> fixture.roles.replacePermissions(alice, 2, Set.of(5L)));
-        assertEquals(0, fixture.count("SELECT COUNT(*) FROM role_permission WHERE role_id = 2"));
+        // USER 角色在种子数据中固有 REQUEST_SUBMIT，越权配置不应把 USER_MANAGE(5) 写进去。
+        assertEquals(0, fixture.count(
+                "SELECT COUNT(*) FROM role_permission WHERE role_id = 2 AND permission_id = 5"));
     }
 }

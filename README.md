@@ -21,12 +21,16 @@
 | 系统管理 → 用户管理 | `admin.users` | `USER_MANAGE` | 查询、新增、改名、启停账号 |
 | 系统管理 → 角色与权限 | `admin.roles` | `ROLE_MANAGE` | 角色增删改、按组勾选权限项 |
 | 系统管理 → 角色分配 | `admin.assign` | `ROLE_ASSIGN` | 给账号全量替换角色集合 |
+| 权限管理 → 我的申请 | `request.mine` | `REQUEST_SUBMIT` | 提交权限申请、查看自己的申请记录 |
+| 权限管理 → 权限审批 | `review.pending` | `REQUEST_REVIEW` | 查看待审批申请，通过或拒绝 |
+| 权限管理 → 个人授权 | `grant.manage` | `REQUEST_REVIEW` | 查看授权状态，撤销个人授权 |
+| 权限管理 → 操作审计 | `audit.view` | `AUDIT_VIEW` | 按操作者、动作、结果、时间组合查询 |
 
-内置角色为 `ADMIN`（系统管理员）和 `USER`（普通用户）。`ADMIN` 拥有上表全部权限码；`USER` 初始没有权限码，需要由管理员配置。
+内置角色为 `ADMIN`（系统管理员）和 `USER`（普通用户）。`ADMIN` 拥有上表全部权限码；`USER` 初始只有 `REQUEST_SUBMIT`（可以提交申请），其余权限需要管理员配置或审批授予。
 
 ## 测试
 
-`mvn test` 会跑 46 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
+`mvn test` 会跑 64 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
 
 界面用例不依赖桌面会话，会把三个面板渲染成 PNG 放到 `target/ui-render/`。
 
@@ -37,4 +41,14 @@
 - 审批与审计模块可在同一 JDBC 事务中调用 `AuditService.record`。授权对象从 `permission_request` 取得，时间列使用 UTC。登录失败无可信操作者，`audit_log.actor_id` 可空，能匹配的账号作为审计目标。
 - 多语句写入统一走 `Transactions.run`：它在同一个 `Connection` 上提交或回滚，Service 只写业务语句。
 - 新增权限码请同时补 `sql/seed.sql` 与 `menu` 行；菜单显示和业务校验共用同一个权限码，缺一条就会出现「看得到点不开」。
-- 当前菜单路由 `demo.access`、`admin.users`、`admin.roles`、`admin.assign` 已接入界面；审批和审计查询的页面路由随对应模块接入。
+- 当前菜单路由 `demo.access`、`admin.users`、`admin.roles`、`admin.assign`、`request.mine`、`review.pending`、`grant.manage`、`audit.view` 已接入界面。
+
+## 权限申请、审批、个人授权与审计
+
+- 申请人取自可信 `Session`，界面不传用户 ID；提交时校验权限项存在，写入 `permission_request` 与成功审计 `REQUEST_SUBMITTED` 共用 `Transactions.run`，失败整体回滚。
+- 「我的申请」始终按当前会话的申请人过滤；两个同角色账号互相看不到对方记录。
+- 审批通过时在同一事务内条件更新 `PENDING → APPROVED`、写入唯一 `personal_grant`、记录 `REQUEST_APPROVED`；更新行数不为 1 时回滚并提示「申请不存在或已被处理」。拒绝只推进状态并记录 `REQUEST_REJECTED`。
+- 授权到期时间按本机时区录入、以 UTC 存储；到期或撤销后只移除个人来源，角色仍授予同一权限时继续有效。撤销记录 `GRANT_REVOKED`。
+- 审计查询按操作者、动作、结果和时间范围（左闭右开）组合过滤，最多返回 500 条，不记录密码或连接凭据。
+- 迁移 `sql/migrations/001_permission_request_applicant_index.sql` 为按申请人查询补充索引，已有开发库需单独执行一次。
+- 暂定假设（待小组统一）：已通过角色或有效个人授权拥有的权限不出现在可申请列表；允许对同一权限重复提交待审批申请；审批与授权管理共用 `REQUEST_REVIEW`。

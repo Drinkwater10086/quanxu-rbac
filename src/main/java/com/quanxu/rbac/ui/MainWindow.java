@@ -1,7 +1,11 @@
 package com.quanxu.rbac.ui;
 
 import com.quanxu.rbac.service.AssignmentService;
+import com.quanxu.rbac.service.AuditQueryService;
 import com.quanxu.rbac.service.MenuService;
+import com.quanxu.rbac.service.PermissionRequestService;
+import com.quanxu.rbac.service.PermissionReviewService;
+import com.quanxu.rbac.service.PersonalGrantService;
 import com.quanxu.rbac.service.RoleService;
 import com.quanxu.rbac.service.Session;
 import com.quanxu.rbac.service.UserAdminService;
@@ -26,6 +30,10 @@ public final class MainWindow {
     private final UserAdminService users;
     private final RoleService roles;
     private final AssignmentService assignments;
+    private final PermissionRequestService requests;
+    private final PermissionReviewService reviews;
+    private final PersonalGrantService grants;
+    private final AuditQueryService audits;
     private final Runnable onLogout;
 
     private final JPanel content = new JPanel(new BorderLayout());
@@ -34,12 +42,18 @@ public final class MainWindow {
     private final JButton logout = new JButton("退出登录");
 
     public MainWindow(Session session, MenuService menus, UserAdminService users, RoleService roles,
-                      AssignmentService assignments, Runnable onLogout) {
+                      AssignmentService assignments, PermissionRequestService requests,
+                      PermissionReviewService reviews, PersonalGrantService grants,
+                      AuditQueryService audits, Runnable onLogout) {
         this.session = session;
         this.menus = menus;
         this.users = users;
         this.roles = roles;
         this.assignments = assignments;
+        this.requests = requests;
+        this.reviews = reviews;
+        this.grants = grants;
+        this.audits = audits;
         this.onLogout = onLogout;
         window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         window.setSize(1000, 640);
@@ -146,6 +160,10 @@ public final class MainWindow {
             case "admin.users" -> new UserPanel(session, users);
             case "admin.roles" -> new RolePanel(session, roles);
             case "admin.assign" -> new AssignmentPanel(session, assignments);
+            case "request.mine" -> new RequestPanel(session, requests);
+            case "review.pending" -> new ReviewPanel(session, reviews);
+            case "grant.manage" -> new GrantPanel(session, grants);
+            case "audit.view" -> new AuditLogPanel(session, audits);
             default -> {
                 var panel = new JPanel(new BorderLayout());
                 panel.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));

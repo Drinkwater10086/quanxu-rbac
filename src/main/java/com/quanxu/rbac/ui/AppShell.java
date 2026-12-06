@@ -1,16 +1,23 @@
 package com.quanxu.rbac.ui;
 
 import com.quanxu.rbac.config.Database;
+import com.quanxu.rbac.dao.AuditLogDao;
 import com.quanxu.rbac.dao.PermissionDao;
+import com.quanxu.rbac.dao.PermissionRequestDao;
+import com.quanxu.rbac.dao.PersonalGrantDao;
 import com.quanxu.rbac.dao.RoleDao;
 import com.quanxu.rbac.dao.SecurityDao;
 import com.quanxu.rbac.dao.UserAdminDao;
 import com.quanxu.rbac.dao.UserRoleDao;
 import com.quanxu.rbac.service.AssignmentService;
+import com.quanxu.rbac.service.AuditQueryService;
 import com.quanxu.rbac.service.AuditService;
 import com.quanxu.rbac.service.AuthService;
 import com.quanxu.rbac.service.MenuService;
+import com.quanxu.rbac.service.PermissionRequestService;
+import com.quanxu.rbac.service.PermissionReviewService;
 import com.quanxu.rbac.service.PermissionService;
+import com.quanxu.rbac.service.PersonalGrantService;
 import com.quanxu.rbac.service.RoleService;
 import com.quanxu.rbac.service.Session;
 import com.quanxu.rbac.service.UserAdminService;
@@ -38,6 +45,10 @@ public final class AppShell {
     private final UserAdminService users;
     private final RoleService roles;
     private final AssignmentService assignments;
+    private final PermissionRequestService requests;
+    private final PermissionReviewService reviews;
+    private final PersonalGrantService grants;
+    private final AuditQueryService audits;
     private LoginWindow login;
 
     public AppShell(Database database) {
@@ -45,12 +56,18 @@ public final class AppShell {
         var securityDao = new SecurityDao();
         var audit = new AuditService();
         var permissions = new PermissionService(database, securityDao);
+        var requestDao = new PermissionRequestDao();
+        var grantDao = new PersonalGrantDao();
         this.auth = new AuthService(database, securityDao, audit);
         this.menus = new MenuService(database, securityDao, permissions, audit);
         this.users = new UserAdminService(database, new UserAdminDao(), permissions, audit);
         this.roles = new RoleService(database, new RoleDao(), new PermissionDao(), permissions, audit);
         this.assignments = new AssignmentService(database, new UserRoleDao(), new UserAdminDao(),
                 new RoleDao(), permissions, audit);
+        this.requests = new PermissionRequestService(database, new PermissionDao(), requestDao, audit);
+        this.reviews = new PermissionReviewService(database, requestDao, grantDao, permissions, audit);
+        this.grants = new PersonalGrantService(database, grantDao, permissions, audit);
+        this.audits = new AuditQueryService(database, new AuditLogDao(), permissions);
     }
 
     public void start() {
@@ -59,7 +76,8 @@ public final class AppShell {
     }
 
     private void openMain(Session session) {
-        new MainWindow(session, menus, users, roles, assignments, this::showLogin).show();
+        new MainWindow(session, menus, users, roles, assignments, requests, reviews, grants, audits,
+                this::showLogin).show();
     }
 
     private void showLogin() {
