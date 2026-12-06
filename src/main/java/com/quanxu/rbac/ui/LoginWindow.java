@@ -4,6 +4,7 @@ import com.quanxu.rbac.service.AuthService;
 import com.quanxu.rbac.service.MenuService;
 import com.quanxu.rbac.service.PermissionRequestService;
 import com.quanxu.rbac.service.PermissionReviewService;
+import com.quanxu.rbac.service.PersonalGrantService;
 import com.quanxu.rbac.service.Session;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
@@ -31,15 +32,17 @@ public final class LoginWindow {
     private final MenuService menus;
     private final PermissionRequestService requests;
     private final PermissionReviewService reviews;
+    private final PersonalGrantService grants;
     private final Runnable checkConnection;
     private Session session;
 
     public LoginWindow(AuthService auth, MenuService menus, PermissionRequestService requests,
-                       PermissionReviewService reviews, Runnable checkConnection) {
+                       PermissionReviewService reviews, PersonalGrantService grants, Runnable checkConnection) {
         this.auth = auth;
         this.menus = menus;
         this.requests = requests;
         this.reviews = reviews;
+        this.grants = grants;
         this.checkConnection = checkConnection;
         window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         window.setSize(520, 250);
@@ -98,9 +101,11 @@ public final class LoginWindow {
         var refresh = new JButton("刷新菜单");
         var requestButton = new JButton("权限申请");
         var reviewButton = new JButton("审批");
+        var grantButton = new JButton("个人授权");
         var logout = new JButton("退出登录");
         requestButton.addActionListener(event -> openRequestWindow(current));
         reviewButton.addActionListener(event -> openReviewWindow(current));
+        grantButton.addActionListener(event -> openGrantWindow(current));
         logout.addActionListener(event -> {
             current.logout();
             session = null;
@@ -120,6 +125,7 @@ public final class LoginWindow {
         buttons.add(refresh);
         buttons.add(requestButton);
         buttons.add(reviewButton);
+        buttons.add(grantButton);
         buttons.add(logout);
         var content = new JPanel(new BorderLayout(8, 8));
         content.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -152,6 +158,18 @@ public final class LoginWindow {
         var frame = new JFrame("权限审批 · " + current.username());
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         frame.setContentPane(new ReviewPanel(current, reviews));
+        frame.pack();
+        frame.setLocationRelativeTo(window);
+        frame.setVisible(true);
+    }
+
+    private void openGrantWindow(Session current) {
+        if (session != current) {
+            return;
+        }
+        var frame = new JFrame("个人授权 · " + current.username());
+        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        frame.setContentPane(new GrantPanel(current, grants));
         frame.pack();
         frame.setLocationRelativeTo(window);
         frame.setVisible(true);

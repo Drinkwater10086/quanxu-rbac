@@ -10,6 +10,7 @@ import com.quanxu.rbac.service.AuthService;
 import com.quanxu.rbac.service.MenuService;
 import com.quanxu.rbac.service.PermissionRequestService;
 import com.quanxu.rbac.service.PermissionReviewService;
+import com.quanxu.rbac.service.PersonalGrantService;
 import com.quanxu.rbac.service.PermissionService;
 import com.quanxu.rbac.ui.LoginWindow;
 
@@ -46,8 +47,10 @@ public final class App {
                 new PermissionRequestDao(), audit);
         var reviews = new PermissionReviewService(database, new PermissionRequestDao(),
                 new PersonalGrantDao(), permissions, audit);
+        var grants = new PersonalGrantService(database, new PersonalGrantDao(), permissions, audit);
         SwingUtilities.invokeLater(() ->
-                new LoginWindow(auth, menus, requests, reviews, () -> showConnectionWindow(database)).showLogin());
+                new LoginWindow(auth, menus, requests, reviews, grants,
+                        () -> showConnectionWindow(database)).showLogin());
     }
 
     private static void showConnectionWindow(Database database) {
