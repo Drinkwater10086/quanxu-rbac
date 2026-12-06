@@ -1,0 +1,3 @@
+/config/db.local.properties
+/target/
+*.log
