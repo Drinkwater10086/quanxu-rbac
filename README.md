@@ -7,21 +7,36 @@
 
 演示账号为 `demo_admin`、`demo_alice`、`demo_bob` 和 `demo_disabled`，仅供本地演示，初始口令均为 `QuanxuDemo-2026`。管理员能打开「权限验证 → 示范入口」，两个普通账号默认看不到该菜单，禁用账号无法登录。切换账号前退出登录。个人授权变化后可手动刷新菜单，打开入口时会重新检查当前权限。
 
-> 命令行导入 SQL 时请带 `--default-character-set=utf8mb4`，否则中文 Windows 的 mysql 客户端会按 GBK 读取 UTF-8 文件，报 `Data too long for column 'name'`。例如：
->
-> ```powershell
-> mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/schema.sql
-> ```
+## Windows 命令行导入
 
-## 已有库升级
-
-已经跑过 PR #2（建表 + 种子）的开发库**不要**重跑 `sql/seed.sql`：它按固定主键插入，会报 `1062 Duplicate entry`。增量变更放在 `sql/migrations/`，按业务码匹配现有记录，可重复执行：
+在 PowerShell 切换到项目根目录，再启动 MySQL 客户端。将 `your_dev_schema` 换成实际的开发库名。若 `mysql.exe` 不在 PATH，用 `& 'C:/Program Files/MySQL/MySQL Server 8.4/bin/mysql.exe'` 代替命令开头。使用 `-p` 后在客户端提示符输入密码。
 
 ```powershell
-mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/migrations/001_admin_permissions.sql
+mysql.exe --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema
 ```
 
-`001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE` 两个权限项、ADMIN 角色的授权，以及「系统管理」下的三个菜单。只新增行，不改不删已有数据；重复执行不会产生重复记录。全新的库仍然只跑 `sql/schema.sql` + `sql/seed.sql`，不需要这一步。
+在出现 `mysql>` 后执行以下命令。相对路径从启动客户端时所在的项目根目录解析，`utf8mb4` 用于正确读入脚本中的中文。
+
+**新建空库**
+
+```sql
+SELECT DATABASE();
+SOURCE sql/schema.sql;
+SOURCE sql/seed.sql;
+```
+
+**已有开发库升级**
+
+按下列顺序执行尚未应用的迁移。种子脚本使用固定主键，只用于初始化空库。
+
+```sql
+SELECT DATABASE();
+SOURCE sql/migrations/001_admin_permissions.sql;
+SOURCE sql/migrations/001_request_module.sql;
+```
+
+`001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE`、ADMIN 角色的授权及三个「系统管理」菜单。`001_request_module.sql` 补齐申请权限、角色关联、四个菜单及申请人查询索引。两份脚本按业务码匹配现有记录，可以重复执行。全新库通过种子脚本获得这些数据。
+
 
 如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会在写入前失败并报 `Check constraint 'system_menu_parent_must_be_unique' is violated`，事务整体回滚、不留半套数据。按下面两步处理后再重跑迁移。
 
@@ -49,13 +64,13 @@ ORDER BY p.id, c.id;
 
 - 重复父菜单**下面还有子菜单**时，不能直接删：`menu.parent_id` 是自引用外键，会报 `1451 Cannot delete or update a parent row`。用 [sql/maintenance/merge_duplicate_system_menu.sql](sql/maintenance/merge_duplicate_system_menu.sql)，它在同一事务里先把子项改挂到保留的父菜单，再删除变空的重复父项：
 
-  ```powershell
-  mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/maintenance/merge_duplicate_system_menu.sql
+  ```sql
+  SOURCE sql/maintenance/merge_duplicate_system_menu.sql;
   ```
 
   脚本默认保留 `id` 最小的一条；想保留别的，把脚本里的 `SET @keep := (SELECT MIN(id) ...)` 改成具体 id。子菜单不会丢失，`route` 保持不变。
 
-处理完再执行 `001_admin_permissions.sql`。
+处理完后，在 `mysql>` 执行 `SOURCE sql/migrations/001_admin_permissions.sql;`。
 
 ## 功能与权限码
 
