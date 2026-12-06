@@ -17,12 +17,23 @@ INSERT INTO permission (id, group_id, code, name) VALUES
     (1, 1, 'DEMO_ACCESS', '示范入口'),
     (2, 1, 'ROLE_ASSIGN', '角色分配'),
     (3, 1, 'REQUEST_REVIEW', '权限审批'),
-    (4, 1, 'AUDIT_VIEW', '审计查询');
-INSERT INTO role_permission (role_id, permission_id) VALUES (1, 1), (1, 2), (1, 3), (1, 4);
+    (4, 1, 'AUDIT_VIEW', '审计查询'),
+    (5, 1, 'USER_MANAGE', '用户管理'),
+    (6, 1, 'ROLE_MANAGE', '角色与权限配置');
+INSERT INTO role_permission (role_id, permission_id)
+    VALUES (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6);
 
 INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
     VALUES (1, NULL, NULL, '权限验证', NULL, 10);
 INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
     VALUES (2, 1, 1, '示范入口', 'demo.access', 10);
+INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
+    VALUES (3, NULL, NULL, '系统管理', NULL, 20);
+INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
+    VALUES (4, 3, 5, '用户管理', 'admin.users', 10);
+INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
+    VALUES (5, 3, 6, '角色与权限', 'admin.roles', 20);
+INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
+    VALUES (6, 3, 2, '角色分配', 'admin.assign', 30);
 
 COMMIT;

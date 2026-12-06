@@ -1,3 +1,4 @@
 /config/db.local.properties
+/config/db.test.properties
 /target/
 *.log
