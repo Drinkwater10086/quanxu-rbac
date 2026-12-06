@@ -7,9 +7,34 @@
 
 演示账号为 `demo_admin`、`demo_alice`、`demo_bob` 和 `demo_disabled`，仅供本地演示，初始口令均为 `QuanxuDemo-2026`。管理员能打开「权限验证 → 示范入口」，两个普通账号默认看不到该菜单，禁用账号无法登录。切换账号前退出登录。个人授权变化后可手动刷新菜单，打开入口时会重新检查当前权限。
 
+> 命令行导入 SQL 时请带 `--default-character-set=utf8mb4`，否则中文 Windows 的 mysql 客户端会按 GBK 读取 UTF-8 文件，报 `Data too long for column 'name'`。例如：
+>
+> ```powershell
+> mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/schema.sql
+> ```
+
+## 功能与权限码
+
+| 菜单 | 路由 | 需要的权限码 | 说明 |
+|---|---|---|---|
+| 权限验证 → 示范入口 | `demo.access` | `DEMO_ACCESS` | 联调权限规则用 |
+| 系统管理 → 用户管理 | `admin.users` | `USER_MANAGE` | 查询、新增、改名、启停账号 |
+| 系统管理 → 角色与权限 | `admin.roles` | `ROLE_MANAGE` | 角色增删改、按组勾选权限项 |
+| 系统管理 → 角色分配 | `admin.assign` | `ROLE_ASSIGN` | 给账号全量替换角色集合 |
+
+内置角色为 `ADMIN`（系统管理员）和 `USER`（普通用户）。`ADMIN` 拥有上表全部权限码；`USER` 初始没有权限码，需要由管理员配置。
+
+## 测试
+
+`mvn test` 会跑 46 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
+
+界面用例不依赖桌面会话，会把三个面板渲染成 PNG 放到 `target/ui-render/`。
+
 ## 协作接口
 
 - 用户模块用 `PasswordHasher.hash(char[])` 保存密码哈希。账号状态使用 `ACTIVE` 和 `DISABLED`。用户退出后，旧 `Session` 无法继续提供业务操作者 ID。
 - 业务 Service 从可信 `Session` 取得操作者，在所属业务事务中先调用 `PermissionService.requirePermission(connection, session, permissionCode)`，再执行受保护操作。角色和个人授权以同一套规则计算。
 - 审批与审计模块可在同一 JDBC 事务中调用 `AuditService.record`。授权对象从 `permission_request` 取得，时间列使用 UTC。登录失败无可信操作者，`audit_log.actor_id` 可空，能匹配的账号作为审计目标。
-- 当前菜单路由 `demo.access` 用于联调权限规则。角色分配、审批和审计查询的页面路由随对应模块接入。
+- 多语句写入统一走 `Transactions.run`：它在同一个 `Connection` 上提交或回滚，Service 只写业务语句。
+- 新增权限码请同时补 `sql/seed.sql` 与 `menu` 行；菜单显示和业务校验共用同一个权限码，缺一条就会出现「看得到点不开」。
+- 当前菜单路由 `demo.access`、`admin.users`、`admin.roles`、`admin.assign` 已接入界面；审批和审计查询的页面路由随对应模块接入。
