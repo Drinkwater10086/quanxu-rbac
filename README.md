@@ -23,6 +23,17 @@ mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < 
 
 `001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE` 两个权限项、ADMIN 角色的授权，以及「系统管理」下的三个菜单。只新增行，不改不删已有数据；重复执行不会产生重复记录。全新的库仍然只跑 `sql/schema.sql` + `sql/seed.sql`，不需要这一步。
 
+如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会在写入前失败并报 `Check constraint 'system_menu_parent_must_be_unique' is violated`，事务整体回滚、不留半套数据。先清理重复父菜单再重跑：
+
+```sql
+-- 保留 id 最小的那条，其余删除（执行前先 SELECT 确认）
+DELETE FROM menu
+WHERE parent_id IS NULL AND route IS NULL AND label = '系统管理'
+  AND id > (SELECT MIN(id) FROM (SELECT id FROM menu
+                                 WHERE parent_id IS NULL AND route IS NULL
+                                   AND label = '系统管理') t);
+```
+
 ## 功能与权限码
 
 | 菜单 | 路由 | 需要的权限码 | 说明 |

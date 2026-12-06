@@ -1,6 +1,7 @@
 package com.quanxu.rbac;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.quanxu.rbac.service.Session;
@@ -111,5 +112,64 @@ class MigrationTest {
 
         assertEquals(permissions, fixture.count("SELECT COUNT(*) FROM permission"));
         assertEquals(menus, fixture.count("SELECT COUNT(*) FROM menu"));
+    }
+
+    @Test
+    @DisplayName("存在两个同名顶级菜单时明确报错并整体回滚")
+    void ambiguousParentMenuFailsLoudly() throws Exception {
+        rewindToBeforeAdminModule();
+        fixture.exec("""
+                INSERT INTO menu (parent_id, permission_id, label, route, sort_order)
+                VALUES (NULL, NULL, '系统管理', NULL, 30)
+                """,
+                """
+                INSERT INTO menu (parent_id, permission_id, label, route, sort_order)
+                VALUES (NULL, NULL, '系统管理', NULL, 40)
+                """);
+        assertEquals(2, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE parent_id IS NULL AND route IS NULL"
+                        + " AND label = '系统管理'"), "构造出两个同名父菜单");
+
+        var failure = assertThrows(Exception.class, this::runMigration);
+        assertTrue(failure.getMessage() != null
+                        && failure.getMessage().contains("system_menu_parent_must_be_unique"),
+                "错误信息应指向父菜单冲突，实际：" + failure.getMessage());
+
+        assertEquals(4, fixture.count("SELECT COUNT(*) FROM permission"),
+                "失败时不能写入新权限项");
+        assertEquals(0, fixture.count("SELECT COUNT(*) FROM menu WHERE route LIKE 'admin.%'"),
+                "失败时不能写入管理菜单");
+    }
+
+    @Test
+    @DisplayName("清理掉重复父菜单后可以正常迁移")
+    void migrationRecoversAfterCleaningDuplicateParent() throws Exception {
+        rewindToBeforeAdminModule();
+        fixture.exec("""
+                INSERT INTO menu (parent_id, permission_id, label, route, sort_order)
+                VALUES (NULL, NULL, '系统管理', NULL, 30)
+                """,
+                """
+                INSERT INTO menu (parent_id, permission_id, label, route, sort_order)
+                VALUES (NULL, NULL, '系统管理', NULL, 40)
+                """);
+        assertThrows(Exception.class, this::runMigration);
+
+        fixture.exec("""
+                DELETE FROM menu
+                WHERE parent_id IS NULL AND route IS NULL AND label = '系统管理'
+                  AND id > (SELECT MIN(id) FROM (SELECT id FROM menu
+                                                 WHERE parent_id IS NULL AND route IS NULL
+                                                   AND label = '系统管理') AS d)
+                """);
+        assertEquals(1, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE parent_id IS NULL AND route IS NULL"
+                        + " AND label = '系统管理'"));
+
+        runMigration();
+
+        assertEquals(6, fixture.count("SELECT COUNT(*) FROM permission"));
+        assertEquals(3, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE route IN ('admin.users', 'admin.roles', 'admin.assign')"));
     }
 }
