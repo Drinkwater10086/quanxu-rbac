@@ -11,6 +11,7 @@ import com.quanxu.rbac.service.Session;
 import com.quanxu.rbac.service.UserAdminService;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -157,6 +158,7 @@ public final class MainWindow {
 
     private JPanel panelFor(String route) {
         return switch (route) {
+            case "demo.access" -> demoPanel();
             case "admin.users" -> new UserPanel(session, users);
             case "admin.roles" -> new RolePanel(session, roles);
             case "admin.assign" -> new AssignmentPanel(session, assignments);
@@ -171,5 +173,15 @@ public final class MainWindow {
                 yield panel;
             }
         };
+    }
+
+    private JPanel demoPanel() {
+        var panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+        var result = new JPanel(new GridLayout(0, 1, 0, 8));
+        result.add(new JLabel("已通过权限校验"));
+        result.add(new JLabel("当前账号  " + session.username()));
+        panel.add(result, BorderLayout.NORTH);
+        return panel;
     }
 }
