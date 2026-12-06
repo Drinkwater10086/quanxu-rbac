@@ -1,0 +1,28 @@
+-- Apply once to a disposable development schema after schema.sql.
+START TRANSACTION;
+
+INSERT INTO users (id, username, password_hash, status) VALUES
+    (1, 'demo_admin', 'pbkdf2-sha256$600000$Zgm6bT6waBj/0Uy3xq9VwA==$eXj6ohjJYvOMRJsbPZs4+hjMQQvsnHup5sNOxv5brfU=', 'ACTIVE'),
+    (2, 'demo_alice', 'pbkdf2-sha256$600000$1OvrjLAy6fGEjnNb3zBGyQ==$Gj+hcu+ocYOUxsvLXhpp/XNAykSIi8WJzr2jOvTLWtE=', 'ACTIVE'),
+    (3, 'demo_bob', 'pbkdf2-sha256$600000$cNRv3NFwjhWxYZO2HraM2g==$4bqDkmZ3xj8KenOYjZItFo1snDPLdnixLLULiPYhTE4=', 'ACTIVE'),
+    (4, 'demo_disabled', 'pbkdf2-sha256$600000$c6Ea6SJe6/kNXBsgNwLhFg==$37NA7MyGSWIZ0fMby7hSpQQyt89KFeaSVCXzT320NSA=', 'DISABLED');
+
+INSERT INTO role (id, code, name) VALUES
+    (1, 'ADMIN', '系统管理员'),
+    (2, 'USER', '普通用户');
+INSERT INTO user_role (user_id, role_id) VALUES (1, 1), (2, 2), (3, 2), (4, 2);
+
+INSERT INTO permission_group (id, code, name) VALUES (1, 'SECURITY', '安全管理');
+INSERT INTO permission (id, group_id, code, name) VALUES
+    (1, 1, 'DEMO_ACCESS', '示范入口'),
+    (2, 1, 'ROLE_ASSIGN', '角色分配'),
+    (3, 1, 'REQUEST_REVIEW', '权限审批'),
+    (4, 1, 'AUDIT_VIEW', '审计查询');
+INSERT INTO role_permission (role_id, permission_id) VALUES (1, 1), (1, 2), (1, 3), (1, 4);
+
+INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
+    VALUES (1, NULL, NULL, '权限验证', NULL, 10);
+INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
+    VALUES (2, 1, 1, '示范入口', 'demo.access', 10);
+
+COMMIT;
