@@ -13,6 +13,16 @@
 > mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/schema.sql
 > ```
 
+## 已有库升级
+
+已经跑过 PR #2（建表 + 种子）的开发库**不要**重跑 `sql/seed.sql`：它按固定主键插入，会报 `1062 Duplicate entry`。增量变更放在 `sql/migrations/`，按业务码匹配现有记录，可重复执行：
+
+```powershell
+mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/migrations/001_admin_permissions.sql
+```
+
+`001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE` 两个权限项、ADMIN 角色的授权，以及「系统管理」下的三个菜单。只新增行，不改不删已有数据；重复执行不会产生重复记录。全新的库仍然只跑 `sql/schema.sql` + `sql/seed.sql`，不需要这一步。
+
 ## 功能与权限码
 
 | 菜单 | 路由 | 需要的权限码 | 说明 |

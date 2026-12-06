@@ -23,7 +23,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
-import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
@@ -42,9 +41,9 @@ public final class RolePanel extends JPanel {
     private final JLabel status = new JLabel(" ");
     private final JButton save = new JButton("保存权限配置");
     private final Map<Long, JCheckBox> boxes = new LinkedHashMap<>();
+    private final SelectionGate gate = new SelectionGate();
     private List<Role> rows = List.of();
-    private List<PermissionItem> items = List.of();
-    private boolean catalogLoaded;
+    private Long loadedRoleId;
 
     public RolePanel(Session session, RoleService roles) {
         super(new BorderLayout(8, 8));
@@ -76,6 +75,7 @@ public final class RolePanel extends JPanel {
         left.add(new JScrollPane(roleTable), BorderLayout.CENTER);
         left.add(status, BorderLayout.SOUTH);
 
+        save.setEnabled(false);
         save.addActionListener(event -> savePermissions());
         var rightTop = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         rightTop.add(new JLabel("勾选该角色拥有的权限项："));
@@ -91,7 +91,26 @@ public final class RolePanel extends JPanel {
         reload(null);
     }
 
+    JTable roleTable() {
+        return roleTable;
+    }
+
+    JButton saveButton() {
+        return save;
+    }
+
+    Long loadedRoleId() {
+        return loadedRoleId;
+    }
+
+    String statusText() {
+        return status.getText();
+    }
+
     private void reload(JButton trigger) {
+        gate.invalidate();
+        loadedRoleId = null;
+        save.setEnabled(false);
         TaskRunner.run(this, trigger, () -> roles.list(session), result -> {
             rows = result;
             roleModel.setRowCount(0);
@@ -101,6 +120,9 @@ public final class RolePanel extends JPanel {
             if (!rows.isEmpty()) {
                 roleTable.setRowSelectionInterval(0, 0);
             } else {
+                gate.invalidate();
+                loadedRoleId = null;
+                save.setEnabled(false);
                 permissionBox.removeAll();
                 permissionBox.revalidate();
                 permissionBox.repaint();
@@ -119,16 +141,30 @@ public final class RolePanel extends JPanel {
 
     private void loadPermissions() {
         Role role = selectedRole();
+        // 角色切换后，上一角色的勾选和在途请求一律作废。
+        gate.invalidate();
+        loadedRoleId = null;
+        save.setEnabled(false);
+        permissionBox.removeAll();
+        boxes.clear();
+        permissionBox.revalidate();
+        permissionBox.repaint();
         if (role == null) {
             return;
         }
+        long token = gate.begin();
         TaskRunner.run(this, null, () -> {
             var catalog = roles.catalog(session);
             var selected = roles.permissionIdsOf(session, role.id());
             return Map.entry(catalog, selected);
         }, result -> {
-            items = result.getKey().items();
+            if (!gate.isCurrent(token)) {
+                return;
+            }
+            gate.complete(token);
+            loadedRoleId = role.id();
             renderBoxes(result.getKey().groups(), result.getKey().items(), result.getValue());
+            save.setEnabled(true);
         });
     }
 
@@ -156,12 +192,11 @@ public final class RolePanel extends JPanel {
         }
         permissionBox.revalidate();
         permissionBox.repaint();
-        catalogLoaded = true;
     }
 
     private void createRole(JButton trigger) {
-        var code = new JTextField();
-        var name = new JTextField();
+        var code = new javax.swing.JTextField();
+        var name = new javax.swing.JTextField();
         var form = new JPanel(new GridLayout(2, 2, 8, 8));
         form.add(new JLabel("编码"));
         form.add(code);
@@ -216,10 +251,15 @@ public final class RolePanel extends JPanel {
         });
     }
 
-    private void savePermissions() {
+    /** 包内可见，便于测试在“加载未完成”时直接触发保存路径。 */
+    void savePermissions() {
         Role role = selectedRole();
-        if (role == null || !catalogLoaded) {
-            JOptionPane.showMessageDialog(this, "请先选择角色。");
+        if (role == null) {
+            status.setText("请先选择角色。");
+            return;
+        }
+        if (!gate.isFresh() || !Long.valueOf(role.id()).equals(loadedRoleId)) {
+            status.setText("该角色的权限仍在加载，请稍后再保存。");
             return;
         }
         var selected = new LinkedHashSet<Long>();

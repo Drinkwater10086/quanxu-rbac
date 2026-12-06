@@ -39,8 +39,10 @@ public final class AssignmentPanel extends JPanel {
     private final JLabel status = new JLabel(" ");
     private final JButton save = new JButton("保存角色分配");
     private final Map<Long, JCheckBox> boxes = new LinkedHashMap<>();
+    private final SelectionGate gate = new SelectionGate();
     private List<UserRow> users = List.of();
     private List<Role> roles = List.of();
+    private Long loadedUserId;
 
     public AssignmentPanel(Session session, AssignmentService assignments) {
         super(new BorderLayout(8, 8));
@@ -64,6 +66,7 @@ public final class AssignmentPanel extends JPanel {
         left.add(new JScrollPane(userTable), BorderLayout.CENTER);
 
         roleBox.setLayout(new BoxLayout(roleBox, BoxLayout.Y_AXIS));
+        save.setEnabled(false);
         save.addActionListener(event -> saveRoles());
         var right = new JPanel(new BorderLayout(0, 6));
         right.add(new JLabel("为该账号勾选角色："), BorderLayout.NORTH);
@@ -78,7 +81,27 @@ public final class AssignmentPanel extends JPanel {
         loadUsers(null);
     }
 
+    JTable userTable() {
+        return userTable;
+    }
+
+    JButton saveButton() {
+        return save;
+    }
+
+    Long loadedUserId() {
+        return loadedUserId;
+    }
+
+    String statusText() {
+        return status.getText();
+    }
+
     private void loadUsers(JButton trigger) {
+        // 列表整体刷新会让旧的选中失效，先关掉保存，避免刷新途中误存。
+        gate.invalidate();
+        loadedUserId = null;
+        save.setEnabled(false);
         TaskRunner.run(this, trigger, () -> {
             var userRows = assignments.assignableUsers(session, "");
             var roleRows = assignments.assignableRoles(session);
@@ -95,15 +118,22 @@ public final class AssignmentPanel extends JPanel {
             boxes.clear();
             for (Role role : roles) {
                 var box = new JCheckBox(role.name() + "（" + role.code() + "）");
+                box.setSelected(false);
+                box.setEnabled(false);
                 boxes.put(role.id(), box);
                 roleBox.add(box);
             }
             roleBox.revalidate();
             roleBox.repaint();
-            if (!users.isEmpty()) {
-                userTable.setRowSelectionInterval(0, 0);
+            if (users.isEmpty()) {
+                gate.invalidate();
+                loadedUserId = null;
+                save.setEnabled(false);
+                status.setText("当前没有可分配的账号。");
+                return;
             }
             status.setText("共 " + users.size() + " 个账号、" + roles.size() + " 个角色。");
+            userTable.setRowSelectionInterval(0, 0);
         });
     }
 
@@ -117,19 +147,42 @@ public final class AssignmentPanel extends JPanel {
 
     private void loadRolesOfSelection() {
         UserRow user = selectedUser();
+        // 选中变化先关闭保存，并让上一行的在途请求作废。
+        gate.invalidate();
+        loadedUserId = null;
+        save.setEnabled(false);
+        boxes.values().forEach(box -> {
+            box.setSelected(false);
+            box.setEnabled(false);
+        });
         if (user == null) {
             return;
         }
+        long token = gate.begin();
         TaskRunner.run(this, null, () -> assignments.roleIdsOf(session, user.id()), selected -> {
-            boxes.forEach((id, box) -> box.setSelected(selected.contains(id)));
+            if (!gate.isCurrent(token)) {
+                return;
+            }
+            gate.complete(token);
+            loadedUserId = user.id();
+            boxes.forEach((id, box) -> {
+                box.setSelected(selected.contains(id));
+                box.setEnabled(true);
+            });
+            save.setEnabled(true);
             status.setText("账号 " + user.username() + " 当前有 " + selected.size() + " 个角色。");
         });
     }
 
-    private void saveRoles() {
+    /** 包内可见，便于测试在“加载未完成”时直接触发保存路径。 */
+    void saveRoles() {
         UserRow user = selectedUser();
         if (user == null) {
-            JOptionPane.showMessageDialog(this, "请先选择一个账号。");
+            status.setText("请先选择一个账号。");
+            return;
+        }
+        if (!gate.isFresh() || !Long.valueOf(user.id()).equals(loadedUserId)) {
+            status.setText("该账号的角色仍在加载，请稍后再保存。");
             return;
         }
         var selected = new ArrayList<Long>();
