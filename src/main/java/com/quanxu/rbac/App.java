@@ -3,11 +3,13 @@ package com.quanxu.rbac;
 import com.quanxu.rbac.config.Database;
 import com.quanxu.rbac.dao.PermissionDao;
 import com.quanxu.rbac.dao.PermissionRequestDao;
+import com.quanxu.rbac.dao.PersonalGrantDao;
 import com.quanxu.rbac.dao.SecurityDao;
 import com.quanxu.rbac.service.AuditService;
 import com.quanxu.rbac.service.AuthService;
 import com.quanxu.rbac.service.MenuService;
 import com.quanxu.rbac.service.PermissionRequestService;
+import com.quanxu.rbac.service.PermissionReviewService;
 import com.quanxu.rbac.service.PermissionService;
 import com.quanxu.rbac.ui.LoginWindow;
 
@@ -42,8 +44,10 @@ public final class App {
         var menus = new MenuService(database, dao, permissions, audit);
         var requests = new PermissionRequestService(database, new PermissionDao(),
                 new PermissionRequestDao(), audit);
+        var reviews = new PermissionReviewService(database, new PermissionRequestDao(),
+                new PersonalGrantDao(), permissions, audit);
         SwingUtilities.invokeLater(() ->
-                new LoginWindow(auth, menus, requests, () -> showConnectionWindow(database)).showLogin());
+                new LoginWindow(auth, menus, requests, reviews, () -> showConnectionWindow(database)).showLogin());
     }
 
     private static void showConnectionWindow(Database database) {

@@ -10,8 +10,6 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.nio.file.NoSuchFileException;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
@@ -27,7 +25,6 @@ import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 
 public final class RequestPanel extends JPanel {
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String[] COLUMNS = {"编号", "权限项", "理由", "状态", "提交时间", "审批时间"};
 
     private final Session session;
@@ -167,8 +164,8 @@ public final class RequestPanel extends JPanel {
                     tableModel.setRowCount(0);
                     for (var row : rows) {
                         tableModel.addRow(new Object[]{row.id(), row.permissionName() + "（" + row.permissionCode() + "）",
-                                row.reason(), statusText(row.status()), format(row.submittedAt()),
-                                format(row.reviewedAt())});
+                                row.reason(), statusText(row.status()), TimeSupport.format(row.submittedAt()),
+                                TimeSupport.format(row.reviewedAt())});
                     }
                     statusLabel.setText(permissionModel.getSize() == 0
                             ? "没有可申请的权限项。"
@@ -205,9 +202,5 @@ public final class RequestPanel extends JPanel {
             case "REJECTED" -> "已拒绝";
             default -> status;
         };
-    }
-
-    private static String format(LocalDateTime time) {
-        return time == null ? "" : TIME_FORMAT.format(time);
     }
 }
