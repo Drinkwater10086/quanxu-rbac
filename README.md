@@ -34,9 +34,10 @@ SOURCE sql/migrations/001_request_module.sql;
 SELECT DATABASE();
 SOURCE sql/migrations/001_admin_permissions.sql;
 SOURCE sql/migrations/001_request_module.sql;
+SOURCE sql/migrations/002_permission_catalog.sql;
 ```
 
-`001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE`、ADMIN 角色的授权及三个「系统管理」菜单。`001_request_module.sql` 补齐申请权限、角色关联、四个菜单及申请人查询索引。两份脚本按业务码匹配现有记录，可以重复执行。全新库通过种子脚本获得权限和菜单数据，再通过 `001_request_module.sql` 创建申请人和提交时间的复合索引。
+`001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE`、ADMIN 角色的授权及三个「系统管理」菜单。`001_request_module.sql` 补齐申请权限、角色关联、四个菜单及申请人查询索引。`002_permission_catalog.sql` 补齐 `PERMISSION_MANAGE`、ADMIN 授权和「系统管理 → 权限目录」菜单。三份脚本按业务码匹配现有记录，可以重复执行。全新库通过种子脚本获得权限和菜单数据，再通过 `001_request_module.sql` 创建申请人和提交时间的复合索引，`002_permission_catalog.sql` 在全新库上为空操作。
 
 
 如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会在写入前失败并报 `Check constraint 'system_menu_parent_must_be_unique' is violated`，事务整体回滚、不留半套数据。按下面两步处理后再重跑迁移。
@@ -81,6 +82,7 @@ ORDER BY p.id, c.id;
 | 系统管理 → 用户管理 | `admin.users` | `USER_MANAGE` | 查询、新增、改名、启停账号 |
 | 系统管理 → 角色与权限 | `admin.roles` | `ROLE_MANAGE` | 角色增删改、按组勾选权限项 |
 | 系统管理 → 角色分配 | `admin.assign` | `ROLE_ASSIGN` | 给账号全量替换角色集合 |
+| 系统管理 → 权限目录 | `admin.permissions` | `PERMISSION_MANAGE` | 维护权限组与权限项（新增、改名、调组、删除） |
 | 权限管理 → 我的申请 | `request.mine` | `REQUEST_SUBMIT` | 提交权限申请、查看自己的申请记录 |
 | 权限管理 → 权限审批 | `review.pending` | `REQUEST_REVIEW` | 查看待审批申请，通过或拒绝 |
 | 权限管理 → 个人授权 | `grant.manage` | `REQUEST_REVIEW` | 查看授权状态，撤销个人授权 |
@@ -90,9 +92,9 @@ ORDER BY p.id, c.id;
 
 ## 测试
 
-`mvn test` 会跑 72 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
+`mvn test` 会跑 105 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
 
-界面用例不依赖桌面会话，会把七个面板渲染成 PNG 放到 `target/ui-render/`。
+界面用例不依赖桌面会话，会把八个面板渲染成 PNG 放到 `target/ui-render/`。
 
 ## 协作接口
 
@@ -101,7 +103,15 @@ ORDER BY p.id, c.id;
 - 审批与审计模块可在同一 JDBC 事务中调用 `AuditService.record`。授权对象从 `permission_request` 取得，时间列使用 UTC。登录失败无可信操作者，`audit_log.actor_id` 可空，能匹配的账号作为审计目标。
 - 多语句写入统一走 `Transactions.run`：它在同一个 `Connection` 上提交或回滚，Service 只写业务语句。
 - 新增权限码请同时补 `sql/seed.sql` 与 `menu` 行；菜单显示和业务校验共用同一个权限码，缺一条就会出现「看得到点不开」。
-- 当前菜单路由 `demo.access`、`admin.users`、`admin.roles`、`admin.assign`、`request.mine`、`review.pending`、`grant.manage`、`audit.view` 已接入界面。
+- 当前菜单路由 `demo.access`、`admin.users`、`admin.roles`、`admin.assign`、`admin.permissions`、`request.mine`、`review.pending`、`grant.manage`、`audit.view` 已接入界面。
+
+## 权限目录维护
+
+- 「系统管理 → 权限目录」维护权限组与权限项本身，与「角色与权限」只决定角色拥有哪些权限是两件事。操作统一由 `PERMISSION_MANAGE` 控制，Service 在事务内先校验权限再写库。
+- **权限编码创建后不再修改**：`role_permission`、`menu`、`permission_request` 都按 `permission.id` 引用，改名和调组不影响已有授权、菜单绑定和历史申请；审批侧的可申请列表会按新分组返回同一条权限。
+- 删除规则：权限项只要还被角色、菜单或权限申请引用就拒绝删除，并在提示中给出各类引用数量；权限组下仍有权限项时也拒绝。两种情况都不做级联删除，避免清掉已有的授权和历史记录。
+- 新增权限项后，角色页面重新打开即可勾选（勾选流程未改动）；给角色配置后，相关账号刷新菜单即可看到新入口。
+- 已有库执行 `sql/migrations/002_permission_catalog.sql`，脚本按权限码、角色码、菜单路由匹配，可重复执行。
 
 ## 权限申请、审批、个人授权与审计
 

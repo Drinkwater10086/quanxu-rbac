@@ -32,14 +32,17 @@ class MigrationTest {
         admin = fixture.admin();
     }
 
-    /** 模拟“已执行 PR #2 建表与种子”的库：把管理员模块和权限申请模块新增的行删掉。 */
+    /** 模拟“已执行 PR #2 建表与种子”的库：把管理员、权限目录和权限申请模块新增的行删掉。 */
     private void rewindToBeforeAdminModule() throws Exception {
         fixture.exec(
-                "DELETE FROM menu WHERE route IN ('admin.users', 'admin.roles', 'admin.assign')",
+                "DELETE FROM menu WHERE route IN"
+                        + " ('admin.users', 'admin.roles', 'admin.assign', 'admin.permissions')",
                 "DELETE FROM menu WHERE parent_id IS NULL AND route IS NULL AND label = '系统管理'",
                 "DELETE FROM role_permission WHERE permission_id IN"
-                        + " (SELECT id FROM permission WHERE code IN ('USER_MANAGE', 'ROLE_MANAGE'))",
-                "DELETE FROM permission WHERE code IN ('USER_MANAGE', 'ROLE_MANAGE')",
+                        + " (SELECT id FROM permission WHERE code IN"
+                        + " ('USER_MANAGE', 'ROLE_MANAGE', 'PERMISSION_MANAGE'))",
+                "DELETE FROM permission WHERE code IN"
+                        + " ('USER_MANAGE', 'ROLE_MANAGE', 'PERMISSION_MANAGE')",
                 "DELETE FROM menu WHERE route IN"
                         + " ('request.mine', 'review.pending', 'grant.manage', 'audit.view')",
                 "DELETE FROM menu WHERE parent_id IS NULL AND route IS NULL AND label = '权限管理'",

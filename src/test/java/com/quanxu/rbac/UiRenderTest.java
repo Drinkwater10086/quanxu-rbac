@@ -16,6 +16,7 @@ import com.quanxu.rbac.ui.AuditLogPanel;
 import com.quanxu.rbac.ui.GrantPanel;
 import com.quanxu.rbac.ui.RequestPanel;
 import com.quanxu.rbac.ui.ReviewPanel;
+import com.quanxu.rbac.ui.PermissionCatalogPanel;
 import com.quanxu.rbac.ui.RolePanel;
 import com.quanxu.rbac.ui.UserPanel;
 import java.awt.Component;
@@ -71,6 +72,13 @@ class UiRenderTest {
     @DisplayName("角色分配面板")
     void rendersAssignmentPanel() throws Exception {
         render("assignment-panel.png", new AssignmentPanel(admin, fixture.assignments));
+    }
+
+    @Test
+    @DisplayName("权限目录面板")
+    void rendersPermissionCatalogPanel() throws Exception {
+        render("permission-catalog-panel.png",
+                new PermissionCatalogPanel(admin, fixture.catalog));
     }
 
     @Test

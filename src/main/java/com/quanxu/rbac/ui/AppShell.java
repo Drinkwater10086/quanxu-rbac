@@ -14,6 +14,7 @@ import com.quanxu.rbac.service.AuditQueryService;
 import com.quanxu.rbac.service.AuditService;
 import com.quanxu.rbac.service.AuthService;
 import com.quanxu.rbac.service.MenuService;
+import com.quanxu.rbac.service.PermissionCatalogService;
 import com.quanxu.rbac.service.PermissionRequestService;
 import com.quanxu.rbac.service.PermissionReviewService;
 import com.quanxu.rbac.service.PermissionService;
@@ -49,6 +50,7 @@ public final class AppShell {
     private final PermissionReviewService reviews;
     private final PersonalGrantService grants;
     private final AuditQueryService audits;
+    private final PermissionCatalogService permissionCatalog;
     private LoginWindow login;
 
     public AppShell(Database database) {
@@ -68,6 +70,8 @@ public final class AppShell {
         this.reviews = new PermissionReviewService(database, requestDao, grantDao, permissions, audit);
         this.grants = new PersonalGrantService(database, grantDao, permissions, audit);
         this.audits = new AuditQueryService(database, new AuditLogDao(), permissions);
+        this.permissionCatalog = new PermissionCatalogService(database, new PermissionDao(),
+                permissions, audit);
     }
 
     public void start() {
@@ -77,7 +81,7 @@ public final class AppShell {
 
     private void openMain(Session session) {
         new MainWindow(session, menus, users, roles, assignments, requests, reviews, grants, audits,
-                this::showLogin).show();
+                permissionCatalog, this::showLogin).show();
     }
 
     private void showLogin() {

@@ -3,6 +3,7 @@ package com.quanxu.rbac.ui;
 import com.quanxu.rbac.service.AssignmentService;
 import com.quanxu.rbac.service.AuditQueryService;
 import com.quanxu.rbac.service.MenuService;
+import com.quanxu.rbac.service.PermissionCatalogService;
 import com.quanxu.rbac.service.PermissionRequestService;
 import com.quanxu.rbac.service.PermissionReviewService;
 import com.quanxu.rbac.service.PersonalGrantService;
@@ -35,6 +36,7 @@ public final class MainWindow {
     private final PermissionReviewService reviews;
     private final PersonalGrantService grants;
     private final AuditQueryService audits;
+    private final PermissionCatalogService permissionCatalog;
     private final Runnable onLogout;
 
     private final JPanel content = new JPanel(new BorderLayout());
@@ -45,7 +47,8 @@ public final class MainWindow {
     public MainWindow(Session session, MenuService menus, UserAdminService users, RoleService roles,
                       AssignmentService assignments, PermissionRequestService requests,
                       PermissionReviewService reviews, PersonalGrantService grants,
-                      AuditQueryService audits, Runnable onLogout) {
+                      AuditQueryService audits, PermissionCatalogService permissionCatalog,
+                      Runnable onLogout) {
         this.session = session;
         this.menus = menus;
         this.users = users;
@@ -55,6 +58,7 @@ public final class MainWindow {
         this.reviews = reviews;
         this.grants = grants;
         this.audits = audits;
+        this.permissionCatalog = permissionCatalog;
         this.onLogout = onLogout;
         window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         window.setSize(1000, 640);
@@ -162,6 +166,7 @@ public final class MainWindow {
             case "admin.users" -> new UserPanel(session, users);
             case "admin.roles" -> new RolePanel(session, roles);
             case "admin.assign" -> new AssignmentPanel(session, assignments);
+            case "admin.permissions" -> new PermissionCatalogPanel(session, permissionCatalog);
             case "request.mine" -> new RequestPanel(session, requests);
             case "review.pending" -> new ReviewPanel(session, reviews);
             case "grant.manage" -> new GrantPanel(session, grants);
