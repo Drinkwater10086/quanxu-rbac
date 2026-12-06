@@ -23,16 +23,39 @@ mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < 
 
 `001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE` 两个权限项、ADMIN 角色的授权，以及「系统管理」下的三个菜单。只新增行，不改不删已有数据；重复执行不会产生重复记录。全新的库仍然只跑 `sql/schema.sql` + `sql/seed.sql`，不需要这一步。
 
-如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会在写入前失败并报 `Check constraint 'system_menu_parent_must_be_unique' is violated`，事务整体回滚、不留半套数据。先清理重复父菜单再重跑：
+如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会在写入前失败并报 `Check constraint 'system_menu_parent_must_be_unique' is violated`，事务整体回滚、不留半套数据。按下面两步处理后再重跑迁移。
+
+**第 1 步：先看清楚有哪些父菜单、各自挂了什么子菜单，确认保留哪一个。**
 
 ```sql
--- 保留 id 最小的那条，其余删除（执行前先 SELECT 确认）
-DELETE FROM menu
-WHERE parent_id IS NULL AND route IS NULL AND label = '系统管理'
-  AND id > (SELECT MIN(id) FROM (SELECT id FROM menu
-                                 WHERE parent_id IS NULL AND route IS NULL
-                                   AND label = '系统管理') t);
+SELECT p.id AS parent_id, p.label, c.id AS child_id, c.label AS child_label, c.route
+FROM menu p
+LEFT JOIN menu c ON c.parent_id = p.id
+WHERE p.parent_id IS NULL AND p.route IS NULL AND p.label = '系统管理'
+ORDER BY p.id, c.id;
 ```
+
+**第 2 步：在事务里合并重复父菜单，再重跑 `001_admin_permissions.sql`。**
+
+- 重复父菜单**下面没有子菜单**时，直接删除即可：
+
+  ```sql
+  DELETE FROM menu
+  WHERE parent_id IS NULL AND route IS NULL AND label = '系统管理'
+    AND id > (SELECT MIN(id) FROM (SELECT id FROM menu
+                                   WHERE parent_id IS NULL AND route IS NULL
+                                     AND label = '系统管理') t);
+  ```
+
+- 重复父菜单**下面还有子菜单**时，不能直接删：`menu.parent_id` 是自引用外键，会报 `1451 Cannot delete or update a parent row`。用 [sql/maintenance/merge_duplicate_system_menu.sql](sql/maintenance/merge_duplicate_system_menu.sql)，它在同一事务里先把子项改挂到保留的父菜单，再删除变空的重复父项：
+
+  ```powershell
+  mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/maintenance/merge_duplicate_system_menu.sql
+  ```
+
+  脚本默认保留 `id` 最小的一条；想保留别的，把脚本里的 `SET @keep := (SELECT MIN(id) ...)` 改成具体 id。子菜单不会丢失，`route` 保持不变。
+
+处理完再执行 `001_admin_permissions.sql`。
 
 ## 功能与权限码
 
