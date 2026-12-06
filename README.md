@@ -112,7 +112,8 @@ ORDER BY p.id, c.id;
 - 删除规则：权限项只要还被角色、菜单或权限申请引用就拒绝删除，并在提示中给出各类引用数量；权限组下仍有权限项时也拒绝。两种情况都不做级联删除，避免清掉已有的授权和历史记录。
 - 新增权限项后，角色页面重新打开即可勾选（勾选流程未改动）；给角色配置后，相关账号刷新菜单即可看到新入口。
 - 已有库执行 `sql/migrations/002_permission_catalog.sql`，脚本按权限码、角色码、菜单路由匹配，可重复执行。
-- 该脚本定位「系统管理」父菜单的顺序是：先用 `admin.users` / `admin.roles` / `admin.assign` 反查父项，保证新菜单与现有管理页面挂在一起；没有管理路由可锚定时，才回退到「顶级 + 无路由 + 无权限保护 + 标签为系统管理」的菜单。遇到「管理路由分属不同父项」「父菜单被权限保护」「回退时存在多个同名父项」三种情况会在写入前明确失败并回滚，分别报 `admin_routes_must_share_one_parent`、`system_menu_parent_must_not_require_permission`、`system_menu_parent_must_be_unique`。
+- 该脚本定位「系统管理」父菜单的顺序是：先用 `admin.users` / `admin.roles` / `admin.assign` 反查父项，保证新菜单与现有管理页面挂在一起；没有管理路由可锚定时，才回退到「顶级 + 无路由 + 无权限保护 + 标签为系统管理」的菜单。遇到「管理路由分属不同父项」「父菜单被权限保护」「回退时存在多个同名父项」三种情况会报 `admin_routes_must_share_one_parent`、`system_menu_parent_must_not_require_permission`、`system_menu_parent_must_be_unique`。
+- 交互式 `mysql> SOURCE` 遇到报错后**仍会继续执行后面的语句**，所以脚本不依赖客户端中止：校验先做完并汇总成 `@valid`，权限项、角色关联、菜单三类写入全部以 `@valid = 1` 为前提。即使客户端继续跑到 `COMMIT`，冲突场景下这三类记录也不会新增。
 
 ## 权限申请、审批、个人授权与审计
 

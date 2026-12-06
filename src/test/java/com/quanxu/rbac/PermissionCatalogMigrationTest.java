@@ -49,6 +49,29 @@ class PermissionCatalogMigrationTest {
         }
     }
 
+    /**
+     * 模拟交互式 {@code mysql> SOURCE}：客户端遇到错误后仍会继续执行后面的语句。
+     * 这里逐条执行、忽略单条错误，用来验证「报错后不写入」不依赖客户端中止。
+     */
+    private int runMigrationIgnoringErrors() throws Exception {
+        String text = Files.readString(MIGRATION).replaceAll("(?m)^\\s*--.*$", "");
+        int errors = 0;
+        try (Connection connection = fixture.database.openConnection();
+             var statement = connection.createStatement()) {
+            for (String sql : text.split(";")) {
+                if (sql.isBlank()) {
+                    continue;
+                }
+                try {
+                    statement.execute(sql);
+                } catch (java.sql.SQLException exception) {
+                    errors++;
+                }
+            }
+        }
+        return errors;
+    }
+
     @Test
     @DisplayName("已有库补齐权限码、ADMIN 授权与菜单，且可重复执行")
     void migrationAddsCatalogRowsIdempotently() throws Exception {
@@ -222,5 +245,48 @@ class PermissionCatalogMigrationTest {
                 "应提示父菜单被权限保护，实际：" + failure.getMessage());
         assertEquals(0, fixture.count(
                 "SELECT COUNT(*) FROM menu WHERE route = 'admin.permissions'"));
+    }
+
+    @Test
+    @DisplayName("客户端遇错继续执行时，冲突场景也不写入任何记录")
+    void conflictWritesNothingEvenIfClientContinues() throws Exception {
+        removeModuleSeedRows();
+        createGatedDuplicateParent();
+        long gatedParent = queryLong(
+                "SELECT id FROM menu WHERE parent_id IS NULL AND route IS NULL"
+                        + " AND permission_id IS NOT NULL AND label = '系统管理'");
+        fixture.exec("UPDATE menu SET parent_id = " + gatedParent + " WHERE route = 'admin.roles'");
+
+        int errors = runMigrationIgnoringErrors();
+
+        assertTrue(errors >= 1, "应至少报出一个冲突");
+        assertEquals(0, fixture.count(
+                "SELECT COUNT(*) FROM permission WHERE code = 'PERMISSION_MANAGE'"),
+                "报错后不应写入权限项");
+        assertEquals(0, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE route = 'admin.permissions'"),
+                "报错后不应写入菜单");
+        assertEquals(0, fixture.count("SELECT COUNT(*) FROM role_permission rp"
+                + " JOIN permission p ON p.id = rp.permission_id"
+                + " WHERE p.code = 'PERMISSION_MANAGE'"),
+                "报错后不应写入角色关联");
+    }
+
+    @Test
+    @DisplayName("客户端遇错继续执行时，正常场景仍能完整写入")
+    void validRunWritesEverythingEvenIfClientContinues() throws Exception {
+        removeModuleSeedRows();
+
+        int errors = runMigrationIgnoringErrors();
+
+        assertEquals(0, errors, "正常场景不应报错");
+        assertEquals(1, fixture.count(
+                "SELECT COUNT(*) FROM permission WHERE code = 'PERMISSION_MANAGE'"));
+        assertEquals(1, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE route = 'admin.permissions'"));
+        assertEquals(1, fixture.count("SELECT COUNT(*) FROM role_permission rp"
+                + " JOIN role r ON r.id = rp.role_id"
+                + " JOIN permission p ON p.id = rp.permission_id"
+                + " WHERE r.code = 'ADMIN' AND p.code = 'PERMISSION_MANAGE'"));
     }
 }
