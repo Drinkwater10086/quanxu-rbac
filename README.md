@@ -13,6 +13,35 @@
 > mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/schema.sql
 > ```
 
+## 已有库升级
+
+已经跑过 PR #2（建表 + 种子）的开发库**不要**重跑 `sql/seed.sql`：它按固定主键插入，会报 `1062 Duplicate entry`。增量变更放在 `sql/migrations/`，按业务码匹配现有记录，可重复执行：
+
+```powershell
+mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/migrations/001_admin_permissions.sql
+```
+
+`001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE` 两个权限项、ADMIN 角色的授权，以及「系统管理」下的三个菜单。只新增行，不改不删已有数据；重复执行不会产生重复记录。全新的库仍然只跑 `sql/schema.sql` + `sql/seed.sql`，不需要这一步。
+
+如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会在写入前失败并报 `Check constraint 'system_menu_parent_must_be_unique' is violated`，事务整体回滚、不留半套数据。先清理重复父菜单再重跑：
+
+```sql
+-- 保留 id 最小的那条，其余删除（执行前先 SELECT 确认）
+DELETE FROM menu
+WHERE parent_id IS NULL AND route IS NULL AND label = '系统管理'
+  AND id > (SELECT MIN(id) FROM (SELECT id FROM menu
+                                 WHERE parent_id IS NULL AND route IS NULL
+                                   AND label = '系统管理') t);
+```
+
+权限申请与审计模块的升级脚本同理：
+
+```powershell
+mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -p your_dev_schema < sql/migrations/001_request_module.sql
+```
+
+`001_request_module.sql` 补充 `REQUEST_SUBMIT` 权限码、角色关联、四个菜单和申请人查询索引。新增行由数据库分配主键，按权限码、角色码、菜单路由查找实际 ID（父级分组按「顶级 + 无路由 + 标签」查找），不覆盖任何既有记录，可重复执行，也能安全用于带有自定义权限或菜单的库。
+
 ## 功能与权限码
 
 | 菜单 | 路由 | 需要的权限码 | 说明 |
@@ -30,9 +59,9 @@
 
 ## 测试
 
-`mvn test` 会跑 71 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
+`mvn test` 会跑 72 个用例，其中数据库集成测试连接真实 MySQL：先把 `config/db.example.properties` 复制为被忽略的 `config/db.test.properties`，指向**可重建的测试库**（测试会 `DROP TABLE` 后重建），账号需要建表权限。文件不存在时集成用例被跳过而不是失败。
 
-界面用例不依赖桌面会话，会把三个面板渲染成 PNG 放到 `target/ui-render/`。
+界面用例不依赖桌面会话，会把七个面板渲染成 PNG 放到 `target/ui-render/`。
 
 ## 协作接口
 
@@ -45,11 +74,10 @@
 
 ## 权限申请、审批、个人授权与审计
 
-- 申请人取自可信 `Session`，界面不传用户 ID；提交时校验权限项存在，写入 `permission_request` 与成功审计 `REQUEST_SUBMITTED` 共用 `Transactions.run`，失败整体回滚。
+- 申请人取自可信 `Session`，界面不传用户 ID；候选权限、我的申请、提交三个入口统一校验 `REQUEST_SUBMIT`，提交的校验在写入事务内。账号停用或权限收回后，旧会话的操作会被拒绝。
 - 「我的申请」始终按当前会话的申请人过滤；两个同角色账号互相看不到对方记录。
-- 审批通过时在同一事务内条件更新 `PENDING → APPROVED`、写入唯一 `personal_grant`、记录 `REQUEST_APPROVED`；更新行数不为 1 时回滚并提示「申请不存在或已被处理」。拒绝只推进状态并记录 `REQUEST_REJECTED`。
+- 重复申请策略：同一账号与同一权限同时最多一条待审批申请，且最多一份有效个人授权。审批事务内先锁定申请行、再锁定账号行，并用当前读校验，覆盖顺序与并发审批。
+- 审批通过时在同一事务内条件更新 `PENDING → APPROVED`、写入唯一 `personal_grant`、记录 `REQUEST_APPROVED`；更新行数不为 1 时回滚。拒绝只推进状态并记录 `REQUEST_REJECTED`。
 - 授权到期时间按本机时区录入、以 UTC 存储；到期或撤销后只移除个人来源，角色仍授予同一权限时继续有效。撤销记录 `GRANT_REVOKED`。
 - 审计查询按操作者、动作、结果和时间范围（左闭右开）组合过滤，最多返回 500 条，不记录密码或连接凭据。
-- 迁移 `sql/migrations/001_request_module.sql` 面向已初始化的库：补充 `REQUEST_SUBMIT` 权限码、角色关联、四个菜单和申请人查询索引。新增行由数据库分配主键，按权限码、角色码、菜单路由查找实际 ID（父级分组按「顶级 + 无路由 + 标签」查找），不覆盖任何既有记录，可重复执行，也能安全用于带有自定义权限或菜单的库。新库直接执行 `schema.sql` + `seed.sql` 即可。
-- 重复申请策略：同一账号与同一权限同时最多一条待审批申请，且最多一份有效个人授权；审批事务内通过锁定申请行与账号行保证该约束，避免顺序或并发审批产生第二份有效授权。
-- 暂定假设（待小组统一）：已通过角色或有效个人授权拥有的权限不出现在可申请列表；允许对同一权限重复提交待审批申请；审批与授权管理共用 `REQUEST_REVIEW`。
+- 暂定假设（待小组统一）：已通过角色或有效个人授权拥有的权限不出现在可申请列表；审批与授权管理共用 `REQUEST_REVIEW`；失败操作暂不写失败审计。
