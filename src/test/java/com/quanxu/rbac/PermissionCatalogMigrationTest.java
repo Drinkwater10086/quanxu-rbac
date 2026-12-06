@@ -1,11 +1,15 @@
 package com.quanxu.rbac;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.quanxu.rbac.service.MenuService;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -125,5 +129,98 @@ class PermissionCatalogMigrationTest {
         assertEquals(permissions, fixture.count("SELECT COUNT(*) FROM permission"));
         assertEquals(menus, fixture.count("SELECT COUNT(*) FROM menu"));
         assertEquals(grants, fixture.count("SELECT COUNT(*) FROM role_permission"));
+    }
+
+    private long queryLong(String sql) throws Exception {
+        try (Connection connection = fixture.database.openConnection();
+             var statement = connection.createStatement();
+             var result = statement.executeQuery(sql)) {
+            return result.next() ? result.getLong(1) : -1;
+        }
+    }
+
+    /**
+     * 造一个「同名、id 更小、受自定义权限保护」的顶级「系统管理」，
+     * 原来的父菜单仍保留 admin.* 子菜单。
+     */
+    private void createGatedDuplicateParent() throws Exception {
+        fixture.exec("""
+                INSERT INTO permission (group_id, code, name)
+                SELECT id, 'CUSTOM_GUARD', '自定义保护' FROM permission_group WHERE code = 'SECURITY'
+                """);
+        long guardPermission = queryLong("SELECT id FROM permission WHERE code = 'CUSTOM_GUARD'");
+        // 腾出 id 2，让新父菜单的 id 小于原来的「系统管理」
+        fixture.exec("DELETE FROM menu WHERE route = 'demo.access'");
+        fixture.exec("INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)"
+                + " VALUES (2, NULL, " + guardPermission + ", '系统管理', NULL, 5)");
+        assertEquals(2, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE parent_id IS NULL AND route IS NULL"
+                        + " AND label = '系统管理'"), "应存在两个同名顶级菜单");
+    }
+
+    private static List<String> labels(List<MenuService.Node> nodes) {
+        List<String> labels = new ArrayList<>();
+        for (var node : nodes) {
+            labels.add(node.item().label());
+            labels.addAll(labels(node.children()));
+        }
+        return labels;
+    }
+
+    @Test
+    @DisplayName("两个同名父项时按已有管理路由锚定，管理员升级后能看到权限目录")
+    void migrationAnchorsParentOnExistingAdminRoutes() throws Exception {
+        removeModuleSeedRows();
+        createGatedDuplicateParent();
+        long adminParent = queryLong("SELECT parent_id FROM menu WHERE route = 'admin.users'");
+        long gatedParent = queryLong(
+                "SELECT id FROM menu WHERE parent_id IS NULL AND route IS NULL"
+                        + " AND permission_id IS NOT NULL AND label = '系统管理'");
+        assertTrue(gatedParent < adminParent, "受保护的父项 id 应更小，才可能被按 id 误选");
+
+        runMigration();
+
+        assertEquals(adminParent,
+                queryLong("SELECT parent_id FROM menu WHERE route = 'admin.permissions'"),
+                "新菜单必须挂在 admin.* 所在的那条父菜单下");
+        assertTrue(labels(fixture.menus.visibleMenus(fixture.admin())).contains("权限目录"),
+                "管理员升级后应能看到权限目录入口");
+    }
+
+    @Test
+    @DisplayName("管理路由分属不同父项时明确报冲突")
+    void migrationFailsWhenAdminRoutesHaveDifferentParents() throws Exception {
+        removeModuleSeedRows();
+        createGatedDuplicateParent();
+        long gatedParent = queryLong(
+                "SELECT id FROM menu WHERE parent_id IS NULL AND route IS NULL"
+                        + " AND permission_id IS NOT NULL AND label = '系统管理'");
+        fixture.exec("UPDATE menu SET parent_id = " + gatedParent + " WHERE route = 'admin.roles'");
+
+        var failure = assertThrows(Exception.class, this::runMigration);
+        assertTrue(failure.getMessage() != null
+                        && failure.getMessage().contains("admin_routes_must_share_one_parent"),
+                "应指向管理路由父项不一致，实际：" + failure.getMessage());
+        assertEquals(0, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE route = 'admin.permissions'"));
+    }
+
+    @Test
+    @DisplayName("锚定的父菜单被权限保护时明确报错，不把入口挂到看不见的地方")
+    void migrationFailsWhenAnchoredParentIsPermissionGated() throws Exception {
+        removeModuleSeedRows();
+        createGatedDuplicateParent();
+        long gatedParent = queryLong(
+                "SELECT id FROM menu WHERE parent_id IS NULL AND route IS NULL"
+                        + " AND permission_id IS NOT NULL AND label = '系统管理'");
+        fixture.exec("UPDATE menu SET parent_id = " + gatedParent
+                + " WHERE route IN ('admin.users', 'admin.roles', 'admin.assign')");
+
+        var failure = assertThrows(Exception.class, this::runMigration);
+        assertTrue(failure.getMessage() != null && failure.getMessage()
+                        .contains("system_menu_parent_must_not_require_permission"),
+                "应提示父菜单被权限保护，实际：" + failure.getMessage());
+        assertEquals(0, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE route = 'admin.permissions'"));
     }
 }
