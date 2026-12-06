@@ -7,6 +7,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.concurrent.ExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -17,6 +19,8 @@ import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 
 public final class App {
+    private static final Logger LOGGER = Logger.getLogger(App.class.getName());
+
     private App() {
     }
 
@@ -41,6 +45,12 @@ public final class App {
                     } catch (IOException | IllegalArgumentException exception) {
                         return "无法读取配置，请检查本地配置文件的格式和必填项。";
                     } catch (SQLException exception) {
+                        String sqlState = exception.getSQLState();
+                        String safeSqlState = sqlState != null && sqlState.matches("[0-9A-Z]{5}")
+                                ? sqlState : "unavailable";
+                        LOGGER.log(Level.WARNING,
+                                "Database connection check failed (SQLState={0}, vendorCode={1})",
+                                new Object[]{safeSqlState, Integer.toString(exception.getErrorCode())});
                         return "连接失败，请检查驱动、MySQL 服务和本地配置。";
                     }
                 }
