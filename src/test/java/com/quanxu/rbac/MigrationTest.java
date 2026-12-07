@@ -267,4 +267,73 @@ class MigrationTest {
         assertEquals(menus, fixture.count("SELECT COUNT(*) FROM menu"));
         assertEquals(childParent, queryLong("SELECT parent_id FROM menu WHERE route = 'legacy.child'"));
     }
+
+    /**
+     * 模拟交互式 {@code mysql> SOURCE}：客户端报错后仍会执行后续语句。
+     * 逐条执行并忽略单条错误，验证「报错后不写入」不依赖客户端中止。
+     */
+    private int runMigrationIgnoringErrors() throws Exception {
+        String text = Files.readString(MIGRATION).replaceAll("(?m)^\\s*--.*$", "");
+        int errors = 0;
+        try (Connection connection = fixture.database.openConnection();
+             var statement = connection.createStatement()) {
+            for (String sql : text.split(";")) {
+                if (sql.isBlank()) {
+                    continue;
+                }
+                try {
+                    statement.execute(sql);
+                } catch (java.sql.SQLException exception) {
+                    errors++;
+                }
+            }
+        }
+        return errors;
+    }
+
+    @Test
+    @DisplayName("客户端遇错继续执行时，父菜单冲突也不写入任何记录")
+    void conflictWritesNothingEvenIfClientContinues() throws Exception {
+        rewindToBeforeAdminModule();
+        fixture.exec("""
+                INSERT INTO menu (parent_id, permission_id, label, route, sort_order)
+                VALUES (NULL, NULL, '系统管理', NULL, 30), (NULL, NULL, '系统管理', NULL, 40)
+                """);
+
+        int errors = runMigrationIgnoringErrors();
+
+        assertTrue(errors >= 1, "应至少报出父菜单不唯一");
+        assertEquals(0, fixture.count(
+                "SELECT COUNT(*) FROM permission WHERE code IN ('USER_MANAGE', 'ROLE_MANAGE')"),
+                "报错后不应写入权限项");
+        assertEquals(0, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE route IN"
+                        + " ('admin.users', 'admin.roles', 'admin.assign')"),
+                "报错后不应写入管理菜单");
+        assertEquals(0, fixture.count("SELECT COUNT(*) FROM role_permission rp"
+                + " JOIN permission p ON p.id = rp.permission_id"
+                + " WHERE p.code IN ('USER_MANAGE', 'ROLE_MANAGE')"),
+                "报错后不应写入角色关联");
+    }
+
+    @Test
+    @DisplayName("客户端遇错继续执行时，正常场景仍完整写入")
+    void validRunWritesEverythingEvenIfClientContinues() throws Exception {
+        rewindToBeforeAdminModule();
+
+        int errors = runMigrationIgnoringErrors();
+
+        assertEquals(0, errors, "正常场景不应报错");
+        assertEquals(2, fixture.count(
+                "SELECT COUNT(*) FROM permission WHERE code IN ('USER_MANAGE', 'ROLE_MANAGE')"));
+        assertEquals(3, fixture.count(
+                "SELECT COUNT(*) FROM menu WHERE route IN"
+                        + " ('admin.users', 'admin.roles', 'admin.assign')"));
+        assertEquals(2, fixture.count("SELECT COUNT(*) FROM role_permission rp"
+                + " JOIN role r ON r.id = rp.role_id"
+                + " JOIN permission p ON p.id = rp.permission_id"
+                + " WHERE r.code = 'ADMIN' AND p.code IN ('USER_MANAGE', 'ROLE_MANAGE')"));
+        assertEquals(1, fixture.count("SELECT COUNT(*) FROM menu"
+                + " WHERE parent_id IS NULL AND route IS NULL AND label = '系统管理'"));
+    }
 }
