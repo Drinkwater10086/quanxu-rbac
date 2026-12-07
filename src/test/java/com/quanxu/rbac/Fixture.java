@@ -10,6 +10,7 @@ import com.quanxu.rbac.service.AssignmentService;
 import com.quanxu.rbac.service.AuditService;
 import com.quanxu.rbac.service.AuthService;
 import com.quanxu.rbac.service.MenuService;
+import com.quanxu.rbac.service.PermissionCatalogService;
 import com.quanxu.rbac.service.PermissionService;
 import com.quanxu.rbac.service.RoleService;
 import com.quanxu.rbac.service.Session;
@@ -34,6 +35,7 @@ public final class Fixture {
     public final UserAdminService users;
     public final RoleService roles;
     public final AssignmentService assignments;
+    public final PermissionCatalogService catalog;
 
     public Fixture() {
         database = TestDatabase.open();
@@ -46,6 +48,7 @@ public final class Fixture {
         roles = new RoleService(database, roleDao, permissionDao, permissions, audit);
         assignments = new AssignmentService(database, userRoleDao, userDao, roleDao, permissions,
                 audit);
+        catalog = new PermissionCatalogService(database, permissionDao, permissions, audit);
     }
 
     public void reset() throws Exception {

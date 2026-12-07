@@ -20,9 +20,10 @@ INSERT INTO permission (id, group_id, code, name) VALUES
     (4, 1, 'AUDIT_VIEW', '审计查询'),
     (5, 1, 'USER_MANAGE', '用户管理'),
     (6, 1, 'ROLE_MANAGE', '角色与权限配置'),
-    (7, 1, 'REQUEST_SUBMIT', '权限申请');
+    (7, 1, 'REQUEST_SUBMIT', '权限申请'),
+    (8, 1, 'PERMISSION_MANAGE', '权限目录维护');
 INSERT INTO role_permission (role_id, permission_id)
-    VALUES (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (2, 7);
+    VALUES (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8), (2, 7);
 
 INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
     VALUES (1, NULL, NULL, '权限验证', NULL, 10);
@@ -46,5 +47,7 @@ INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
     VALUES (10, 7, 3, '个人授权', 'grant.manage', 30);
 INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
     VALUES (11, 7, 4, '操作审计', 'audit.view', 40);
+INSERT INTO menu (id, parent_id, permission_id, label, route, sort_order)
+    VALUES (12, 3, 8, '权限目录', 'admin.permissions', 40);
 
 COMMIT;
