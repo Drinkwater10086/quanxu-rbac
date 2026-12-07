@@ -40,7 +40,7 @@ SOURCE sql/migrations/002_permission_catalog.sql;
 `001_admin_permissions.sql` 补齐 `USER_MANAGE`、`ROLE_MANAGE`、ADMIN 角色的授权及三个「系统管理」菜单。`001_request_module.sql` 补齐申请权限、角色关联、四个菜单及申请人查询索引。`002_permission_catalog.sql` 补齐 `PERMISSION_MANAGE`、ADMIN 授权和「系统管理 → 权限目录」菜单。三份脚本按业务码匹配现有记录，可以重复执行。全新库通过种子脚本获得权限和菜单数据，再通过 `001_request_module.sql` 创建申请人和提交时间的复合索引，`002_permission_catalog.sql` 在全新库上为空操作。
 
 
-如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会在写入前失败并报 `Check constraint 'system_menu_parent_must_be_unique' is violated`，事务整体回滚、不留半套数据。按下面两步处理后再重跑迁移。
+如果库里有**多个同名顶级「系统管理」菜单**（父项无法唯一确定），脚本会报 `Check constraint 'system_menu_parent_must_be_unique' is violated`。`001_admin_permissions.sql` 与 `002_permission_catalog.sql` 都按「先校验、后写入」组织：校验不通过时父菜单、权限项、角色关联、子菜单一条都不会新增——即使交互式 `mysql> SOURCE` 在报错后继续执行到 `COMMIT` 也一样。按下面两步处理后再重跑迁移。
 
 **第 1 步：先看清楚有哪些父菜单、各自挂了什么子菜单，确认保留哪一个。**
 
