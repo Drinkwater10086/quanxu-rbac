@@ -42,13 +42,13 @@ class AuditQueryServiceTest {
 
         var all = service.search(admin, new AuditLogFilter(null, "TEST_AUDIT_FILTER", null, null, null));
         assertEquals(2, all.size());
-        assertTrue(all.stream().allMatch(item -> "demo_admin".equals(item.actorName())));
+        assertTrue(all.stream().allMatch(item -> "admin".equals(item.actorName())));
 
         var denied = service.search(admin, new AuditLogFilter(null, "TEST_AUDIT_FILTER", "DENIED", null, null));
         assertEquals(1, denied.size());
         assertEquals("DENIED", denied.get(0).result());
 
-        var byActor = service.search(admin, new AuditLogFilter("demo_admin", "TEST_AUDIT_FILTER", null, null, null));
+        var byActor = service.search(admin, new AuditLogFilter("admin", "TEST_AUDIT_FILTER", null, null, null));
         assertEquals(2, byActor.size());
 
         var future = LocalDateTime.now(ZoneOffset.UTC).plusDays(1);

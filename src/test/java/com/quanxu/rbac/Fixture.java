@@ -62,11 +62,11 @@ public final class Fixture {
     }
 
     public Session admin() throws Exception {
-        return login("demo_admin", DEMO_PASSWORD);
+        return login("admin", DEMO_PASSWORD);
     }
 
     public Session alice() throws Exception {
-        return login("demo_alice", DEMO_PASSWORD);
+        return login("alice", DEMO_PASSWORD);
     }
 
     public long userId(String username) throws SQLException, java.io.IOException {

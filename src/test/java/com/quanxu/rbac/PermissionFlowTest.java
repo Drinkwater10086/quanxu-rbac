@@ -130,7 +130,7 @@ class PermissionFlowTest {
     @Test
     @DisplayName("停用账号无法登录，并留下 DENIED 审计")
     void disabledAccountCannotLogin() throws Exception {
-        assertTrue(fixture.auth.login("demo_disabled", Fixture.DEMO_PASSWORD.toCharArray())
+        assertTrue(fixture.auth.login("disabled", Fixture.DEMO_PASSWORD.toCharArray())
                 .isEmpty());
         assertTrue(fixture.count("SELECT COUNT(*) FROM audit_log"
                 + " WHERE action = 'LOGIN' AND result = 'DENIED'") >= 1);
@@ -139,8 +139,8 @@ class PermissionFlowTest {
     @Test
     @DisplayName("错误密码被拒绝，正确密码成功")
     void wrongPasswordRejected() throws Exception {
-        assertTrue(fixture.auth.login("demo_admin", "wrong-password".toCharArray()).isEmpty());
-        assertTrue(fixture.auth.login("demo_admin", Fixture.DEMO_PASSWORD.toCharArray())
+        assertTrue(fixture.auth.login("admin", "wrong-password".toCharArray()).isEmpty());
+        assertTrue(fixture.auth.login("admin", Fixture.DEMO_PASSWORD.toCharArray())
                 .isPresent());
         assertTrue(fixture.count("SELECT COUNT(*) FROM audit_log"
                 + " WHERE action = 'LOGIN' AND result = 'SUCCESS'") >= 1);

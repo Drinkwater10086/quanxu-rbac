@@ -41,8 +41,8 @@ class AdminPanelRaceTest {
         var panel = onEdt(() -> new AssignmentPanel(admin, fixture.assignments));
         waitUntil(() -> onEdt(panel::saveButton).isEnabled(), "初始账号的角色应加载完成");
 
-        long bobId = fixture.userId("demo_bob");
-        int bobRow = onEdt(() -> rowOf(panel.userTable(), "demo_bob"));
+        long bobId = fixture.userId("bob");
+        int bobRow = onEdt(() -> rowOf(panel.userTable(), "bob"));
 
         // 同一个 EDT 事件内完成“切换到 Bob”和“立刻点保存”，
         // 此时 Bob 的角色还没回来，保存必须被挡下。
@@ -87,8 +87,8 @@ class AdminPanelRaceTest {
         var panel = onEdt(() -> new AssignmentPanel(admin, fixture.assignments));
         waitUntil(() -> onEdt(panel::saveButton).isEnabled(), "初始账号的角色应加载完成");
 
-        long bobId = fixture.userId("demo_bob");
-        int bobRow = onEdt(() -> rowOf(panel.userTable(), "demo_bob"));
+        long bobId = fixture.userId("bob");
+        int bobRow = onEdt(() -> rowOf(panel.userTable(), "bob"));
         onEdt(() -> {
             panel.userTable().setRowSelectionInterval(bobRow, bobRow);
             return null;

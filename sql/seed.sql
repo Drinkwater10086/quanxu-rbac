@@ -2,10 +2,10 @@
 START TRANSACTION;
 
 INSERT INTO users (id, username, password_hash, status) VALUES
-    (1, 'demo_admin', 'pbkdf2-sha256$600000$Zgm6bT6waBj/0Uy3xq9VwA==$eXj6ohjJYvOMRJsbPZs4+hjMQQvsnHup5sNOxv5brfU=', 'ACTIVE'),
-    (2, 'demo_alice', 'pbkdf2-sha256$600000$1OvrjLAy6fGEjnNb3zBGyQ==$Gj+hcu+ocYOUxsvLXhpp/XNAykSIi8WJzr2jOvTLWtE=', 'ACTIVE'),
-    (3, 'demo_bob', 'pbkdf2-sha256$600000$cNRv3NFwjhWxYZO2HraM2g==$4bqDkmZ3xj8KenOYjZItFo1snDPLdnixLLULiPYhTE4=', 'ACTIVE'),
-    (4, 'demo_disabled', 'pbkdf2-sha256$600000$c6Ea6SJe6/kNXBsgNwLhFg==$37NA7MyGSWIZ0fMby7hSpQQyt89KFeaSVCXzT320NSA=', 'DISABLED');
+    (1, 'admin', 'pbkdf2-sha256$600000$lcYzMBm7pFFqwo+Ythsv3w==$5POFHiEKWLGxSIUV9QnVcSowYq0oA1EkkOI8sr+nn1E=', 'ACTIVE'),
+    (2, 'alice', 'pbkdf2-sha256$600000$6LE9IVwmiYjCjL6qvzO+RQ==$MZo4Q/XmNEDbIEZFNEXEenMnA0/U12F8ylv/cLnNTVs=', 'ACTIVE'),
+    (3, 'bob', 'pbkdf2-sha256$600000$ukyUNlimBAP1To8Pzc6aoQ==$MSWnOoXY6Q/LvwiC4Rzywl2J5spgLvsrdfrVwHQRQII=', 'ACTIVE'),
+    (4, 'disabled', 'pbkdf2-sha256$600000$TSYL1xkizbIkZF/sElGhEA==$zpg2pce3PqUuBP9b4+mlhzqT5e/wffrIGd+vhRDmgns=', 'DISABLED');
 
 INSERT INTO role (id, code, name) VALUES
     (1, 'ADMIN', '系统管理员'),

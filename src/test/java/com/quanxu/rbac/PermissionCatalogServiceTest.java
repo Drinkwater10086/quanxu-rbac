@@ -201,7 +201,7 @@ class PermissionCatalogServiceTest {
 
         // 审批同学依赖的「可申请列表」仍能按新分组找到它
         try (Connection connection = fixture.database.openConnection()) {
-            var requestable = fixture.permissionDao.requestable(connection, fixture.userId("demo_alice"));
+            var requestable = fixture.permissionDao.requestable(connection, fixture.userId("alice"));
             assertTrue(requestable.stream().anyMatch(item -> item.id() == permissionId),
                     "移组后仍应出现在可申请列表中");
         }

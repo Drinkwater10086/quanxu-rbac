@@ -31,7 +31,7 @@ class AssignmentServiceTest {
     @Test
     @DisplayName("同一角色重复提交只留一条关联")
     void repeatedRoleAssignmentKeepsSingleRow() throws Exception {
-        long aliceId = fixture.userId("demo_alice");
+        long aliceId = fixture.userId("alice");
         fixture.assignments.replaceUserRoles(admin, aliceId, List.of(2L, 2L, 2L));
         assertEquals(1, fixture.count(
                 "SELECT COUNT(*) FROM user_role WHERE user_id = " + aliceId + " AND role_id = 2"));
@@ -43,19 +43,19 @@ class AssignmentServiceTest {
     @Test
     @DisplayName("两位用户分配同一角色后权限集合相同")
     void twoUsersWithSameRoleSharePermissions() throws Exception {
-        long aliceId = fixture.userId("demo_alice");
-        long bobId = fixture.userId("demo_bob");
+        long aliceId = fixture.userId("alice");
+        long bobId = fixture.userId("bob");
         fixture.assignments.replaceUserRoles(admin, aliceId, Set.of(2L));
         fixture.assignments.replaceUserRoles(admin, bobId, Set.of(2L));
 
         assertEquals(fixture.permissionsOf(fixture.alice()), fixture.permissionsOf(fixture.login(
-                "demo_bob", Fixture.DEMO_PASSWORD)));
+                "bob", Fixture.DEMO_PASSWORD)));
     }
 
     @Test
     @DisplayName("批量分配含无效角色时整笔回滚")
     void unknownRoleRollsBackWholeBatch() throws Exception {
-        long aliceId = fixture.userId("demo_alice");
+        long aliceId = fixture.userId("alice");
         fixture.assignments.replaceUserRoles(admin, aliceId, Set.of(2L));
         var failure = assertThrows(IllegalArgumentException.class,
                 () -> fixture.assignments.replaceUserRoles(admin, aliceId, List.of(1L, 9999L)));
@@ -70,7 +70,7 @@ class AssignmentServiceTest {
     @DisplayName("没有 ROLE_ASSIGN 的账号被拒绝，关联表不变")
     void assignmentRequiresRoleAssignPermission() throws Exception {
         Session alice = fixture.alice();
-        long bobId = fixture.userId("demo_bob");
+        long bobId = fixture.userId("bob");
         assertThrows(SecurityException.class,
                 () -> fixture.assignments.replaceUserRoles(alice, bobId, List.of(1L)));
         assertEquals(Set.of(2L), fixture.assignments.roleIdsOf(admin, bobId));
@@ -86,7 +86,7 @@ class AssignmentServiceTest {
     @Test
     @DisplayName("清空角色后用户不再拥有角色权限")
     void clearingRolesRemovesRolePermissions() throws Exception {
-        long aliceId = fixture.userId("demo_alice");
+        long aliceId = fixture.userId("alice");
         fixture.assignments.replaceUserRoles(admin, aliceId, Set.of(1L));
         assertTrue(fixture.permissionsOf(fixture.alice()).contains("USER_MANAGE"));
 
@@ -98,7 +98,7 @@ class AssignmentServiceTest {
     @Test
     @DisplayName("分配后写审计日志，并可按账号读回当前角色")
     void assignmentWritesAuditAndReadsBack() throws Exception {
-        long bobId = fixture.userId("demo_bob");
+        long bobId = fixture.userId("bob");
         fixture.assignments.replaceUserRoles(admin, bobId, Set.of(1L, 2L));
         assertEquals(Set.of(1L, 2L), fixture.assignments.roleIdsOf(admin, bobId));
         assertTrue(fixture.count("SELECT COUNT(*) FROM audit_log WHERE action = 'USER_ROLE_SET'"
