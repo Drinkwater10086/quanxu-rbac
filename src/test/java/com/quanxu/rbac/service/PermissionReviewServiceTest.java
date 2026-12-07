@@ -127,14 +127,14 @@ class PermissionReviewServiceTest {
 
         fixture.exec("INSERT INTO permission_request"
                 + " (applicant_id, permission_id, status, reason, submitted_at)"
-                + " VALUES (" + fixture.userId("demo_alice") + ", " + permission.id()
+                + " VALUES (" + fixture.userId("alice") + ", " + permission.id()
                 + ", 'PENDING', '历史重复申请', UTC_TIMESTAMP(6))");
         long second = pendingIdByReason(admin, "历史重复申请");
 
         assertThrows(IllegalArgumentException.class, () -> reviews.approve(admin, second, null));
         assertEquals(1, fixture.count("SELECT COUNT(*) FROM personal_grant g"
                 + " JOIN permission_request r ON r.id = g.request_id"
-                + " WHERE r.applicant_id = " + fixture.userId("demo_alice")
+                + " WHERE r.applicant_id = " + fixture.userId("alice")
                 + " AND r.permission_id = " + permission.id()));
     }
 
@@ -142,7 +142,7 @@ class PermissionReviewServiceTest {
     @DisplayName("并发审批两条重复申请只生成一份有效授权")
     void concurrentApprovalsProduceSingleGrant() throws Exception {
         var admin = fixture.admin();
-        long aliceId = fixture.userId("demo_alice");
+        long aliceId = fixture.userId("alice");
         long permissionId = 4L;
         fixture.exec(
                 "INSERT INTO permission_request (applicant_id, permission_id, status, reason, submitted_at)"

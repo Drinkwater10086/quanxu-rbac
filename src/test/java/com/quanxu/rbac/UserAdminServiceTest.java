@@ -47,7 +47,7 @@ class UserAdminServiceTest {
     void keywordFiltersUsers() throws Exception {
         var rows = fixture.users.search(admin, "alice");
         assertEquals(1, rows.size());
-        assertEquals("demo_alice", rows.get(0).username());
+        assertEquals("alice", rows.get(0).username());
     }
 
     @Test
@@ -64,9 +64,9 @@ class UserAdminServiceTest {
     @DisplayName("新增同名用户被拒绝，库里只保留一条")
     void duplicateUsernameRejectedAndKeptSingle() throws Exception {
         var failure = assertThrows(IllegalArgumentException.class,
-                () -> fixture.users.createUser(admin, "demo_alice", "Another-2026".toCharArray()));
+                () -> fixture.users.createUser(admin, "alice", "Another-2026".toCharArray()));
         assertEquals("用户名已存在。", failure.getMessage());
-        assertEquals(1, fixture.count("SELECT COUNT(*) FROM users WHERE username = 'demo_alice'"));
+        assertEquals(1, fixture.count("SELECT COUNT(*) FROM users WHERE username = 'alice'"));
         assertEquals(4, fixture.count("SELECT COUNT(*) FROM users"));
     }
 
@@ -82,40 +82,40 @@ class UserAdminServiceTest {
     @Test
     @DisplayName("停用后无法登录，重新启用后可登录")
     void disableBlocksLoginAndEnableRestores() throws Exception {
-        long aliceId = fixture.userId("demo_alice");
+        long aliceId = fixture.userId("alice");
         fixture.users.setStatus(admin, aliceId, false);
-        assertTrue(fixture.auth.login("demo_alice", Fixture.DEMO_PASSWORD.toCharArray()).isEmpty());
+        assertTrue(fixture.auth.login("alice", Fixture.DEMO_PASSWORD.toCharArray()).isEmpty());
 
         fixture.users.setStatus(admin, aliceId, true);
-        assertTrue(fixture.auth.login("demo_alice", Fixture.DEMO_PASSWORD.toCharArray()).isPresent());
+        assertTrue(fixture.auth.login("alice", Fixture.DEMO_PASSWORD.toCharArray()).isPresent());
     }
 
     @Test
     @DisplayName("不能停用自己的账号")
     void cannotDisableSelf() throws Exception {
-        long adminId = fixture.userId("demo_admin");
+        long adminId = fixture.userId("admin");
         var failure = assertThrows(IllegalArgumentException.class,
                 () -> fixture.users.setStatus(admin, adminId, false));
         assertEquals("不能停用自己的账号。", failure.getMessage());
-        assertEquals("ACTIVE", fixture.users.search(admin, "demo_admin").get(0).status());
+        assertEquals("ACTIVE", fixture.users.search(admin, "admin").get(0).status());
     }
 
     @Test
     @DisplayName("改名撞到已有账号被拒绝")
     void renameToExistingUsernameRejected() throws Exception {
-        long bobId = fixture.userId("demo_bob");
+        long bobId = fixture.userId("bob");
         assertThrows(IllegalArgumentException.class,
-                () -> fixture.users.renameUser(admin, bobId, "demo_alice"));
-        assertEquals(1, fixture.count("SELECT COUNT(*) FROM users WHERE username = 'demo_bob'"));
+                () -> fixture.users.renameUser(admin, bobId, "alice"));
+        assertEquals(1, fixture.count("SELECT COUNT(*) FROM users WHERE username = 'bob'"));
     }
 
     @Test
     @DisplayName("改名成功后旧账号名不存在")
     void renameSucceeds() throws Exception {
-        long bobId = fixture.userId("demo_bob");
-        fixture.users.renameUser(admin, bobId, "demo_bobby");
-        assertEquals(0, fixture.count("SELECT COUNT(*) FROM users WHERE username = 'demo_bob'"));
-        assertEquals(1, fixture.count("SELECT COUNT(*) FROM users WHERE username = 'demo_bobby'"));
+        long bobId = fixture.userId("bob");
+        fixture.users.renameUser(admin, bobId, "bobby");
+        assertEquals(0, fixture.count("SELECT COUNT(*) FROM users WHERE username = 'bob'"));
+        assertEquals(1, fixture.count("SELECT COUNT(*) FROM users WHERE username = 'bobby'"));
     }
 
     @Test

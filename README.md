@@ -5,7 +5,11 @@
 3. 在空白 MySQL 8.4 开发库中执行 [sql/schema.sql](sql/schema.sql)。需要演示数据时，再执行一次 [sql/seed.sql](sql/seed.sql)。执行前用 `SELECT DATABASE();` 确认当前是可重建的开发库。
 4. 将 `config/db.example.properties` 复制为 `config/db.local.properties`，填入开发库和应用账号。应用账号需要读取权限数据以及写入操作日志。
 
-演示账号为 `demo_admin`、`demo_alice`、`demo_bob` 和 `demo_disabled`，仅供本地演示，初始口令均为 `QuanxuDemo-2026`。管理员能打开「权限验证 → 示范入口」，两个普通账号默认看不到该菜单，禁用账号无法登录。切换账号前退出登录。个人授权变化后可手动刷新菜单，打开入口时会重新检查当前权限。
+演示账号为 `admin`、`alice`、`bob` 和 `disabled`，仅供本地演示，初始口令均为 `123456`。管理员能打开「权限验证 → 示范入口」，两个普通账号默认看不到该菜单，禁用账号无法登录。切换账号前退出登录。个人授权变化后可手动刷新菜单，打开入口时会重新检查当前权限。
+
+> 这 6 位口令只存在于 `sql/seed.sql` 预置的演示账号上，方便课设现场登录。通过「用户管理 → 新增用户」创建账号时，密码校验规则不变，仍要求至少 8 位。
+
+> 这批账号只写在新空库的 `sql/seed.sql` 里。已经初始化的开发库保持原来的账号名不变（如 `demo_admin`），需要改名请自行执行 `UPDATE users SET username = ...`，没有随附的重命名迁移。
 
 ## Windows 命令行导入
 

@@ -22,7 +22,8 @@ import org.junit.jupiter.api.Assertions;
 
 /** 把真实数据库与真实 Service 装配起来，供各测试类复用。 */
 public final class Fixture {
-    public static final String DEMO_PASSWORD = "QuanxuDemo-2026";
+    /** 仅供 seed.sql 里四个演示账号使用的口令；新建账号仍要求至少 8 位。 */
+    public static final String DEMO_PASSWORD = "123456";
 
     public final Database database;
     public final UserAdminDao userDao = new UserAdminDao();
@@ -62,11 +63,11 @@ public final class Fixture {
     }
 
     public Session admin() throws Exception {
-        return login("demo_admin", DEMO_PASSWORD);
+        return login("admin", DEMO_PASSWORD);
     }
 
     public Session alice() throws Exception {
-        return login("demo_alice", DEMO_PASSWORD);
+        return login("alice", DEMO_PASSWORD);
     }
 
     public long userId(String username) throws SQLException, java.io.IOException {

@@ -67,7 +67,7 @@ class PermissionRequestServiceTest {
     @DisplayName("两个同角色账号只能看到各自的申请")
     void myRequestsOnlyReturnsOwnRows() throws Exception {
         var alice = fixture.alice();
-        var bob = fixture.login("demo_bob", Fixture.DEMO_PASSWORD);
+        var bob = fixture.login("bob", Fixture.DEMO_PASSWORD);
         var permission = service.requestablePermissions(alice).get(0);
 
         long requestId = service.submit(alice, permission.id(), "隔离验证");
@@ -89,7 +89,7 @@ class PermissionRequestServiceTest {
     @DisplayName("账号被停用后，旧会话的三个入口都被拒绝且不写数据")
     void disabledAccountIsRejectedForAllEntries() throws Exception {
         var alice = fixture.alice();
-        fixture.exec("UPDATE users SET status = 'DISABLED' WHERE id = " + fixture.userId("demo_alice"));
+        fixture.exec("UPDATE users SET status = 'DISABLED' WHERE id = " + fixture.userId("alice"));
 
         assertThrows(SecurityException.class, () -> service.requestablePermissions(alice));
         assertThrows(SecurityException.class, () -> service.myRequests(alice));
@@ -123,7 +123,7 @@ class PermissionRequestServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> service.submit(alice, permission.id(), "第二次提交"));
         assertEquals(1, fixture.count("SELECT COUNT(*) FROM permission_request"
-                + " WHERE applicant_id = " + fixture.userId("demo_alice")));
+                + " WHERE applicant_id = " + fixture.userId("alice")));
     }
 
     @Test
