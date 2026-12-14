@@ -16,6 +16,14 @@ public final class Database {
     }
 
     public Connection openConnection() throws IOException, SQLException {
+        return connect(false);
+    }
+
+    Connection openForSetup() throws IOException, SQLException {
+        return connect(true);
+    }
+
+    private Connection connect(boolean setup) throws IOException, SQLException {
         var properties = new Properties();
         try (var reader = Files.newBufferedReader(configPath)) {
             properties.load(reader);
@@ -33,6 +41,9 @@ public final class Database {
         credentials.setProperty("password", properties.getProperty("db.password"));
         credentials.setProperty("connectTimeout", "5000");
         credentials.setProperty("socketTimeout", "5000");
+        if (setup && url.matches("jdbc:mysql://(127[.]0[.]0[.]1|localhost)(:[0-9]+)?/[A-Za-z0-9_]{1,64}([?].*)?")) {
+            credentials.setProperty("createDatabaseIfNotExist", "true");
+        }
         return DriverManager.getConnection(url, credentials);
     }
 }

@@ -1,9 +1,9 @@
 # 权序
 
 1. 在项目根目录运行 `mvn clean verify`。构建使用 JDK 21。若终端找不到 `mvn`，也可在 IntelliJ IDEA 的 Maven 工具窗口运行 `clean` 和 `verify`，Maven Runner 的 JDK 设为 21。
-2. 在 IDE 中打开 `pom.xml`，以项目根目录为运行目录，启动 `com.quanxu.rbac.App`。
-3. 在空白 MySQL 8.4 开发库中执行 [sql/schema.sql](sql/schema.sql)。需要演示数据时，再执行一次 [sql/seed.sql](sql/seed.sql)。执行前用 `SELECT DATABASE();` 确认当前是可重建的开发库。
-4. 将 `config/db.example.properties` 复制为 `config/db.local.properties`，填入开发库和应用账号。应用账号需要读取权限数据以及写入操作日志。
+2. 启动 MySQL 8.4，将 config/db.example.properties 复制为 config/db.local.properties，填写实际 MySQL 用户、密码与连接地址，例如 `jdbc:mysql://127.0.0.1:3306/quanxu_rbac`。
+3. 在 IDE 中打开 pom.xml，以项目根目录运行 com.quanxu.rbac.App。Windows 便携版直接双击 Start-Quanxu.cmd。
+4. 首次启动时，本机 127.0.0.1 或 localhost 的普通库名（字母、数字、下划线）支持自动建库，在空库依次执行 schema.sql、seed.sql 和 migrations/001_request_module.sql。需要对应建库、建表、索引与读写权限。仅限本机演示，避免开放网络访问。已有表时不自动导入或重置账号。远程库和旧库升级请按下文手动操作。
 
 演示账号为 `admin`、`alice`、`bob` 和 `disabled`，仅供本地演示，初始口令均为 `123456`。管理员能打开「权限验证 → 示范入口」，两个普通账号默认看不到该菜单，禁用账号无法登录。切换账号前退出登录。个人授权变化后可手动刷新菜单，打开入口时会重新检查当前权限。
 
