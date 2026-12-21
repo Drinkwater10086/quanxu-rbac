@@ -355,4 +355,9 @@ class App:
 
 
 if __name__=='__main__':
-    App().run()
+    import sys
+    if '--self-test' in sys.argv:
+        import test_isolated
+        test_isolated.main()
+    else:
+        App().run()

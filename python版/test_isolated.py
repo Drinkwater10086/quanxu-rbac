@@ -208,7 +208,8 @@ class Checks(unittest.TestCase):
             reviewer.submit(who,4,'旧窗口')
         s.review(u,req,False)
 
-if __name__=='__main__':
+def main():
+    global db
     exe=os.environ.get('QX_MYSQLD','C:/Program Files/MySQL/MySQL Server 8.4/bin/mysqld.exe')
     with tempfile.TemporaryDirectory(prefix='qx_isolated_') as folder:
         args=[exe,'--no-defaults','--datadir='+folder]
@@ -232,7 +233,7 @@ if __name__=='__main__':
             else:raise RuntimeError('临时实例未启动')
             with ThreadPoolExecutor(2) as pool:
                 list(pool.map(lambda _:db.initialize(),range(2)))
-            unittest.main(verbosity=2)
+            unittest.main(module=__name__,argv=['quanxu-tests'],verbosity=2)
         finally:
             if server.poll() is None:
                 try:
@@ -245,3 +246,6 @@ if __name__=='__main__':
                     if server.poll() is None:
                         server.terminate()
                         server.wait()
+
+if __name__=='__main__':
+    main()

@@ -5,13 +5,14 @@ import hashlib
 import hmac
 import os
 import re
+import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 import mysql.connector
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
 ROUTES = {
     'demo.access':'DEMO_ACCESS', 'admin.users':'USER_MANAGE',
     'admin.roles':'ROLE_MANAGE', 'admin.assign':'ROLE_ASSIGN',
