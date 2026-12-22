@@ -90,6 +90,32 @@ class Checks(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.assign(u, R, 1, set())
 
+    def test_files(self):
+        with tempfile.TemporaryDirectory() as folder, patch("file_demo.BASE", Path(folder).resolve()):
+            path = Path(folder)/"示例文件夹"/"公告.txt"
+            path.parent.mkdir()
+            path.write_text("原文",encoding="utf-8")
+            admin, alice = self.admin, self.alice
+            with self.assertRaises(PermissionError):
+                self.a.page(alice,"files.read")
+            choices = self.a.choices(alice,Q)[0]
+            for code in ("FILE_READ","FILE_WRITE"):
+                pid = next(i for i,label in choices if label.endswith(code))
+                request = self.a.submit(alice,pid,"演示")
+                self.s.review(admin,request,True)
+                if code == "FILE_READ":
+                    self.assertEqual(self.a.page(alice,"files.read"),("原文",False))
+                    with self.assertRaises(PermissionError):
+                        self.a.save_notice(alice,"原文","越权")
+            self.assertEqual(self.a.page(alice,"files.read"),("原文",True))
+            self.a.save_notice(alice,"原文","新版")
+            self.assertTrue(self.s.page(admin,L,("alice","FILE_WRITE")))
+            self.s.revoke(admin,self.s.page(admin,G)[0][0])
+            with self.assertRaises(PermissionError):
+                self.a.save_notice(alice,"新版","撤销后")
+            self.assertEqual(path.read_text(encoding="utf-8"),"新版")
+            self.s.revoke(admin,self.s.page(admin,G)[1][0])
+
     def test_flow(self):
         s, u, a, v = self.s, self.admin, self.a, self.alice
         self.assertNotIn(D, dict(flatten(a.menus(v)[1])))
@@ -185,6 +211,18 @@ class Checks(unittest.TestCase):
             gui.password.insert(0, "123456")
             click("登录")
             self.assertEqual(set(dict(flatten(gui.service.menus(gui.session)[1]))), set(ROUTES))
+            with tempfile.TemporaryDirectory() as folder, patch("file_demo.BASE", Path(folder).resolve()):
+                path = Path(folder) / "示例文件夹" / "公告.txt"
+                path.parent.mkdir()
+                path.write_text("原文", encoding="utf-8")
+                click("示例文件夹")
+                editor = next(w for w in gui.content.winfo_children() if isinstance(w, app.tk.Text))
+                editor.insert("end", "修改")
+                click("保存公告")
+                self.assertEqual(path.read_text(encoding="utf-8"), "原文修改")
+                click("重新读取")
+                editor = next(w for w in gui.content.winfo_children() if isinstance(w, app.tk.Text))
+                self.assertEqual(editor.get("1.0","end-1c"), "原文修改")
             for key in [*ROUTES, GROUP]:
                 gui.open(key)
                 wait()

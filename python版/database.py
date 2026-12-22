@@ -64,10 +64,26 @@ class Database:
             self.acquire_lock(cursor)
             self.select_database(cursor, local)
             if self.has_existing_data(cursor):
+                self.prepare_files(cursor)
                 return
             if not local:
                 raise ValueError("只自动初始化本机空库")
             self.import_scripts(cursor)
+            self.prepare_files(cursor)
+
+    def prepare_files(self, cursor):
+        # 同一初始化锁下只安装一次，之后保留管理员的分配。
+        if rows(cursor, "SELECT id FROM menu WHERE route='files.read'"):
+            return
+        if rows(cursor, "SELECT id FROM permission WHERE code IN ('FILE_READ','FILE_WRITE')"):
+            raise ValueError("已有同名文件权限，请核对 FILE_READ 和 FILE_WRITE 后再安装文件示例")
+        for code, name in [("FILE_READ","查看示例文件"), ("FILE_WRITE","修改示例文件")]:
+            cursor.execute("INSERT INTO permission(group_id,code,name) SELECT id,%s,%s FROM permission_group WHERE code='SECURITY'", (code,name))
+            if not cursor.rowcount:
+                raise ValueError("缺少 SECURITY 权限组")
+            cursor.execute("INSERT INTO role_permission(role_id,permission_id) SELECT id,%s FROM role WHERE code='ADMIN'", (cursor.lastrowid,))
+        cursor.execute("""INSERT INTO menu(parent_id,permission_id,label,route,sort_order)
+            SELECT NULL,id,'示例文件夹','files.read',40 FROM permission WHERE code='FILE_READ'""")
 
     def acquire_lock(self, cursor):
         # 只锁当前库的初始化流程。连接关闭时 MySQL 自动释放锁。

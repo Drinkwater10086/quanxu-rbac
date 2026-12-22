@@ -1,5 +1,6 @@
 from approval import ApprovalService
 from database import rows
+from file_demo import read_notice, write_notice
 from audit import audit
 from passwords import password_hash
 import re
@@ -8,6 +9,13 @@ from menus import ROUTES, USERS, ROLES, ASSIGN, PERMISSIONS, REQUESTS, REVIEW, G
 
 
 class Manager(ApprovalService):
+    def save_notice(self, session, original, content):
+        with self.checked(session, "files.read") as (cursor, permissions, _):
+            if "FILE_WRITE" not in permissions:
+                raise PermissionError("没有文件修改权限，请重新打开示例文件夹")
+            write_notice(original, content)
+            audit(cursor, session.user_id, "FILE_WRITE", "FILE", "公告.txt")
+
     def page(self, session, key, filters=None, opening=False):
         with self.checked(session, PERMISSIONS if key == GROUP else key, opening) as (
             cursor,
@@ -16,6 +24,10 @@ class Manager(ApprovalService):
         ):
             if key == DEMO:
                 return []
+            if key == "files.read":
+                content = read_notice()
+                audit(cursor, session.user_id, "FILE_READ", "FILE", "公告.txt")
+                return content, "FILE_WRITE" in user_permissions
             query = LIST[key][1]
             args = [session.user_id] if key == REQUESTS else []
             if key == AUDIT:
@@ -82,6 +94,7 @@ class Manager(ApprovalService):
                 required_permissions = {
                     i for i, c in rows(cursor, "SELECT id,code FROM permission") if c in ROUTES.values()
                 }
+                required_permissions.update(item[0] for item in rows(cursor,"SELECT id FROM permission WHERE code='FILE_WRITE'"))
                 if not required_permissions <= set(selected):
                     raise ValueError("系统管理员必须保留核心权限")
             cursor.execute(f"DELETE FROM {table} WHERE {parent}=%s", (record_id,))
@@ -157,7 +170,7 @@ class Manager(ApprovalService):
                 raise ValueError("不能删除当前账号")
             if key != USERS:
                 found = rows(cursor, f"SELECT code FROM {table} WHERE id=%s FOR UPDATE", (record_id,))
-                if found and found[0][0] in {"ADMIN", "USER", "SECURITY", *ROUTES.values()}:
+                if found and found[0][0] in {"ADMIN", "USER", "SECURITY", "FILE_WRITE", *ROUTES.values()}:
                     raise ValueError("内置项不可删除")
             cursor.execute(f"DELETE FROM {table} WHERE id=%s", (record_id,))
             if not cursor.rowcount:

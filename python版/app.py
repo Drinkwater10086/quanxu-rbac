@@ -161,6 +161,9 @@ class App(BackgroundTasks):
     def render(self, key, data):
         for w in self.content.winfo_children():
             w.destroy()
+        if key == "files.read":
+            self.draw_notice(*data)
+            return
         if key == DEMO:
             ttk.Label(
                 self.content, text=f"{self.session.username} 已通过权限校验", font=("微软雅黑", 20)
@@ -168,6 +171,28 @@ class App(BackgroundTasks):
             return
         self.draw_toolbar(key)
         self.draw_table(key, data)
+
+    def draw_notice(self, original, writable):
+        mode = "可编辑" if writable else "只读"
+        ttk.Label(self.content, text=f"示例文件夹 / 公告.txt    ·    {mode}").pack(anchor="w")
+        editor = tk.Text(self.content, height=12, wrap="word", font=("微软雅黑", 12))
+        editor.pack(fill="both", expand=True, pady=10)
+        editor.insert("1.0", original)
+        if not writable:
+            editor.configure(state="disabled")
+
+        def save():
+            content = editor.get("1.0", "end-1c")
+            self.task(partial(self.service.save_notice, self.session, original, content), saved)
+
+        def saved(_):
+            self.open("files.read", False)
+
+        bar = ttk.Frame(self.content)
+        bar.pack(fill="x")
+        if writable:
+            self.button(bar, "保存公告", save)
+        self.button(bar, "重新读取", partial(self.open, "files.read", False))
 
     def draw_toolbar(self, key):
         bar = ttk.Frame(self.content)

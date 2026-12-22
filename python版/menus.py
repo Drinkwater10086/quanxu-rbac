@@ -1,6 +1,7 @@
 from database import rows
 
 ROUTES = {
+    "files.read": "FILE_READ",
     "demo.access": "DEMO_ACCESS",
     "admin.users": "USER_MANAGE",
     "admin.roles": "ROLE_MANAGE",
