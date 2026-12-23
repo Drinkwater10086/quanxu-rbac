@@ -52,9 +52,9 @@ class App(BackgroundTasks):
         for widget in self.body.winfo_children():
             widget.destroy()
 
-    # 负责人 章景鸿。按最新分工标注。
+    # 负责人 孔国涛、肖航（按所属管理与申请审计业务维护）。按最新分工标注。
     def button(self, parent, text, command):
-        # 负责人 章景鸿。按最新分工标注。
+        # 负责人 孔国涛、肖航（按所属管理与申请审计业务维护）。按最新分工标注。
         def call():
             if self.busy:
                 return
@@ -215,7 +215,7 @@ class App(BackgroundTasks):
             self.button(bar, "保存公告", save)
         self.button(bar, "重新读取", partial(self.open, "files.read", False))
 
-    # 负责人 章景鸿。按最新分工标注。
+    # 负责人 孔国涛、肖航（按所属管理与申请审计业务维护）。按最新分工标注。
     def draw_toolbar(self, key):
         bar = ttk.Frame(self.content)
         bar.pack(fill="x", pady=8)
@@ -259,7 +259,7 @@ class App(BackgroundTasks):
             self.button(bar, "清空条件", partial(self.filter, True))
             ttk.Label(bar, text="最多显示最近 200 条").pack(side="right")
 
-    # 负责人 章景鸿。按最新分工标注。
+    # 负责人 孔国涛、肖航（按所属管理与申请审计业务维护）。按最新分工标注。
     def draw_table(self, key, data):
         search = tk.StringVar()
         field = ttk.Entry(self.content, textvariable=search)
@@ -282,7 +282,7 @@ class App(BackgroundTasks):
             table.configure(**{axis + "scrollcommand": scroll.set})
         table.pack(fill="both", expand=True)
 
-        # 负责人 章景鸿。按最新分工标注。
+        # 负责人 孔国涛、肖航（按所属管理与申请审计业务维护）。按最新分工标注。
         def populate(*_):
             table.delete(*table.get_children())
             self.records = {}

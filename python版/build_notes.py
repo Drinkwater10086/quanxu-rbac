@@ -226,7 +226,7 @@ lessons = [
 ]
 out = ["# 章景鸿 · 权序 Python 学习笔记 · 2.2", "",
 "按最新分工，只讲我保留的登录、会话、退出和菜单显示。数据库、密码工具、权限 SQL 由孔国涛负责，菜单筛选、统一检查、后台任务和文件读写由肖航负责。代码取自当前版本，方法按阅读顺序摘录。文件操作在应用内检查权限，文件资源管理器按 Windows 自身权限访问。", "",
-"按六次阅读理解登录、菜单显示、列表操作和输入窗口。复杂工具只需理解输入输出。", "",
+"按四次阅读理解登录、菜单显示、错误提示和选中记录。复杂工具只需理解输入输出。", "",
 "窗口负责收集输入和显示结果。服务负责判断能否操作。数据库负责保存和查询记录。partial 会先记住函数和参数，等点击按钮或后台开始工作时才执行。", ""]
 out += """
 ## 项目树与最新分工
@@ -247,7 +247,7 @@ python版/
 ├── file_demo.py           【肖航】文件读取、路径检查和保存
 ├── app.py                 【章景鸿、孔国涛、肖航】登录菜单、管理、申请审计文件界面
 ├── queries.py             【孔国涛、肖航】管理列表与申请审计列表
-├── dialogs.py             【章景鸿】输入表单与多选窗口
+├── dialogs.py             【孔国涛、肖航】各自业务的输入表单与多选窗口
 ├── background.py          【肖航】后台任务
 ├── core.py                【章景鸿、孔国涛、肖航】修改各自接口对应的兼容导入
 ├── test_isolated.py       【章景鸿、孔国涛、肖航】各自维护所属业务测试
@@ -270,15 +270,11 @@ python版/
 
 ## 新增的界面分工
 
-新增分工为章景鸿负责 dialogs.py 的 Form、Picker 全部方法，以及 app.py 的 error、reset、button、draw_toolbar、draw_table、selected、change 和相应内部函数。孔国涛和肖航继续维护被调用的业务服务。
+缩减后的新增分工为章景鸿仅负责 app.py 的 error、reset、selected、change 四个方法。button、draw_toolbar、draw_table 及其内部函数，以及 dialogs.py 的 Form、Picker 全部方法，由孔国涛和肖航按各自管理、申请审计业务维护。
 
 ## 分次阅读目录
 """.strip().splitlines() + [""]
-lessons.extend([
-("列表与操作提示","新增接手","app:App.error App.reset App.button App.draw_toolbar App.draw_table App.selected App.change","未选记录就操作会怎样？","selected 检查选中项，没有选中就给出提示。draw_table 只搜索已加载的数据，change 成功后重新读取页面。业务 SQL 由另外两位维护。"),
-("输入表单","新增接手","dialogs:Form","怎样得到用户填写内容？","body 创建输入控件，apply 读取它们的文字，放进 result。业务窗口收到结果再交给对应服务。"),
-("多选窗口","新增接手","dialogs:Picker","多选结果是什么？","选项由编号和文字组成，界面显示文字，apply 把所选项的编号收进集合，交给分配服务。")
-])
+lessons.append(("错误提示与列表操作","新增接手","app:App.error App.reset App.selected App.change","没选记录会怎样？","selected 读取选中记录，没选时提示。error 显示错误，reset 清理旧控件，change 在操作成功后刷新页面。"))
 for i,(title,*_) in enumerate(lessons,1):
     out.append(f"- [第 {i} 次 · {title}](#part-{i})")
 for i,(title,old,selection,question,answer) in enumerate(lessons,1):
