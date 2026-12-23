@@ -1,4 +1,5 @@
-/config/db.local.properties
-/config/db.test.properties
-/target/
+db.ini
+__pycache__/
 *.log
+/target/
+/config/
