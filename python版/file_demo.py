@@ -4,6 +4,7 @@ from tempfile import NamedTemporaryFile
 from pathlib import Path
 
 
+# 负责人 肖航。按最新分工标注。
 def notice_path():
     target = BASE / "示例文件夹" / "公告.txt"
     if target.resolve() != target or target.stat().st_nlink != 1 or not target.is_file():
@@ -11,10 +12,12 @@ def notice_path():
     return target
 
 
+# 负责人 肖航。按最新分工标注。
 def read_notice():
     return notice_path().read_text(encoding="utf-8-sig")
 
 
+# 负责人 肖航。按最新分工标注。
 def write_notice(original, content):
     target = notice_path()
     if read_notice() != original:

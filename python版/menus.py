@@ -17,6 +17,7 @@ USERS, ROLES, ASSIGN, PERMISSIONS = "admin.users", "admin.roles", "admin.assign"
 REQUESTS, REVIEW, GRANTS, AUDIT = "request.mine", "review.pending", "grant.manage", "audit.view"
 
 
+# 负责人 肖航。按最新分工标注。
 def menu_tree(cursor, user_permissions):
     children = {}
     for menu_id, parent, label, route, code in rows(
@@ -26,6 +27,7 @@ def menu_tree(cursor, user_permissions):
     ):
         children.setdefault(parent, []).append((menu_id, label, route, code))
 
+    # 负责人 肖航。按最新分工标注。
     def build(parent):
         result = []
         for menu_id, label, route, code in children.get(parent, []):
@@ -41,6 +43,7 @@ def menu_tree(cursor, user_permissions):
     return build(None)
 
 
+# 负责人 肖航。按最新分工标注。
 def flatten(visible_menus):
     """将可见菜单整理为页面名到菜单编号的对照表。"""
     pages = {}

@@ -7,11 +7,13 @@ from menus import menu_tree, flatten, ROUTES
 
 
 @dataclass(frozen=True)
+# 负责人 章景鸿。按最新分工标注。
 class Session:
     user_id: int
     username: str
 
 
+# 负责人 孔国涛。按最新分工标注。
 def get_user_permissions(cursor, user_id):
     sql = """SELECT p.code FROM users u
         JOIN user_role ur ON ur.user_id=u.id
@@ -33,11 +35,14 @@ def get_user_permissions(cursor, user_id):
     return user_permissions
 
 
+# 负责人 章景鸿、孔国涛、肖航（服务公共状态）。按最新分工标注。
 class Services:
+    # 负责人 章景鸿、孔国涛、肖航（服务公共状态）。按最新分工标注。
     def __init__(self, db):
         self.db = db
         self.session = None
 
+    # 负责人 章景鸿。按最新分工标注。
     def login(self, username, password):
         self.session = None
         with self.db.transaction() as cursor:
@@ -60,10 +65,12 @@ class Services:
         self.session = Session(user_id, username)
         return self.session
 
+    # 负责人 章景鸿。按最新分工标注。
     def logout(self):
         self.session = None
 
     @contextmanager
+    # 负责人 肖航。按最新分工标注。
     def checked(self, session, route=None, opening=False):
         if not session or session is not self.session:
             raise PermissionError("会话已结束，请重新登录")
@@ -84,6 +91,7 @@ class Services:
                     audit(cursor, user_id, "MENU_OPEN", "MENU", menu_id)
             yield cursor, user_permissions, visible_menus
 
+    # 负责人 肖航。按最新分工标注。
     def menus(self, session):
         with self.checked(session) as (_, user_permissions, visible_menus):
             return user_permissions, visible_menus

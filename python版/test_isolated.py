@@ -11,11 +11,14 @@ from core import Database, rows, ROUTES, U, R, A, P, Q, V, G, L, D, flatten
 import mysql.connector
 
 
+# 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
 def now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+# 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
 class Checks(unittest.TestCase):
+    # 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
     def setUp(self):
         self.s = Manager(db)
         self.admin = self.s.login("admin", "123456")
@@ -23,6 +26,7 @@ class Checks(unittest.TestCase):
         self.alice = self.a.login("alice", "123456")
         self.assertTrue(self.admin and self.alice)
 
+    # 负责人 孔国涛。按最新分工标注。
     def test_existing_database(self):
         from authorized import Session
 
@@ -33,6 +37,7 @@ class Checks(unittest.TestCase):
         with db.transaction() as cursor:
             self.assertEqual(rows(cursor, "SELECT COUNT(*) FROM users WHERE username='admin'")[0][0], 1)
 
+    # 负责人 孔国涛。按最新分工标注。
     def test_config(self):
         with tempfile.TemporaryDirectory() as folder:
             config = Path(folder) / "example.ini"
@@ -45,6 +50,7 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Database(config)
 
+    # 负责人 章景鸿。按最新分工标注。
     def test_auth(self):
         for name, p in [("admin", "bad"), ("disabled", "123456"), ("unknown", "123456")]:
             self.assertIsNone(self.a.login(name, p))
@@ -53,6 +59,7 @@ class Checks(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.s.menus(self.admin)
 
+    # 负责人 孔国涛。按最新分工标注。
     def test_catalog(self):
         s, u = self.s, self.admin
         group = s.save(u, GROUP, None, "TEST", "分组")
@@ -90,6 +97,7 @@ class Checks(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.assign(u, R, 1, set())
 
+    # 负责人 肖航。按最新分工标注。
     def test_files(self):
         with tempfile.TemporaryDirectory() as folder, patch("file_demo.BASE", Path(folder).resolve()):
             path = Path(folder)/"示例文件夹"/"公告.txt"
@@ -116,6 +124,7 @@ class Checks(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"),"新版")
             self.s.revoke(admin,self.s.page(admin,G)[1][0])
 
+    # 负责人 肖航。按最新分工标注。
     def test_flow(self):
         s, u, a, v = self.s, self.admin, self.a, self.alice
         self.assertNotIn(D, dict(flatten(a.menus(v)[1])))
@@ -178,6 +187,7 @@ class Checks(unittest.TestCase):
         db.initialize()
         self.assertTrue(a.page(v, Q))
 
+    # 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
     def test_gui(self):
         gui = app.App(db)
         gui.root.withdraw()
@@ -185,6 +195,7 @@ class Checks(unittest.TestCase):
         gui.root.report_callback_exception = lambda *exc: errors.append(str(exc[1]))
         gui.error = errors.append
 
+        # 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
         def wait():
             end = time.time() + 10
             while gui.busy and time.time() < end:
@@ -193,7 +204,9 @@ class Checks(unittest.TestCase):
             self.assertFalse(gui.busy)
             self.assertFalse(errors, errors)
 
+        # 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
         def click(label):
+            # 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
             def visit(w):
                 for c in w.winfo_children():
                     yield c
@@ -266,12 +279,14 @@ class Checks(unittest.TestCase):
                     click(label)
                 self.assertEqual(gui.service.choices(gui.session,key,record_id)[1], previous)
 
+            # 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
             def switch(name):
                 click("退出登录")
                 gui.user.insert(0, name)
                 gui.password.insert(0, "123456")
                 click("登录")
 
+            # 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
             def select_first(key):
                 gui.open(key)
                 wait()
@@ -318,6 +333,7 @@ class Checks(unittest.TestCase):
             gui.pool.shutdown()
             gui.root.destroy()
 
+    # 负责人 肖航。按最新分工标注。
     def test_stale_review_and_partial_database(self):
         from copy import copy
 
@@ -349,6 +365,7 @@ class Checks(unittest.TestCase):
         s.review(u, req, False)
 
 
+# 负责人 章景鸿、孔国涛、肖航（按对应功能验收）。按最新分工标注。
 def main():
     global db
     exe = os.environ.get("QX_MYSQLD", "C:/Program Files/MySQL/MySQL Server 8.4/bin/mysqld.exe")

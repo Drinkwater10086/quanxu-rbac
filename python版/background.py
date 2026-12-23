@@ -2,7 +2,9 @@ import configparser
 import mysql.connector
 
 
+# 负责人 肖航。按最新分工标注。
 class BackgroundTasks:
+    # 负责人 肖航。按最新分工标注。
     def task(self, work, done):
         if self.busy:
             return
@@ -10,6 +12,7 @@ class BackgroundTasks:
         self.status.set("正在处理…")
         future = self.pool.submit(work)
 
+        # 负责人 肖航。按最新分工标注。
         def poll():
             if not future.done():
                 self.root.after(25, poll)

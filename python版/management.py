@@ -8,7 +8,9 @@ from queries import GROUP, ACCESS, TABLE, LIST
 from menus import ROUTES, USERS, ROLES, ASSIGN, PERMISSIONS, REQUESTS, REVIEW, GRANTS, AUDIT, DEMO
 
 
+# 负责人 孔国涛、肖航（管理分支归孔国涛，申请审计及文件分支归肖航）。按最新分工标注。
 class Manager(ApprovalService):
+    # 负责人 肖航。按最新分工标注。
     def save_notice(self, session, original, content):
         with self.checked(session, "files.read") as (cursor, permissions, _):
             if "FILE_WRITE" not in permissions:
@@ -16,6 +18,7 @@ class Manager(ApprovalService):
             write_notice(original, content)
             audit(cursor, session.user_id, "FILE_WRITE", "FILE", "公告.txt")
 
+    # 负责人 孔国涛、肖航（管理分支归孔国涛，申请审计及文件分支归肖航）。按最新分工标注。
     def page(self, session, key, filters=None, opening=False):
         with self.checked(session, PERMISSIONS if key == GROUP else key, opening) as (
             cursor,
@@ -49,6 +52,7 @@ class Manager(ApprovalService):
                 query += " ORDER BY a.id DESC LIMIT 200"
             return rows(cursor, query, tuple(args))
 
+    # 负责人 孔国涛、肖航（管理分支归孔国涛，申请审计及文件分支归肖航）。按最新分工标注。
     def choices(self, session, key, record_id=None):
         with self.checked(session, ACCESS.get(key, key)) as (cursor, user_permissions, _):
             if key == REQUESTS:
@@ -73,6 +77,7 @@ class Manager(ApprovalService):
             raise ValueError("未知操作")
 
     @staticmethod
+    # 负责人 孔国涛。按最新分工标注。
     def relation(key):
         if key == ASSIGN:
             return "user_role", "user_id", "role_id", "role"
@@ -80,6 +85,7 @@ class Manager(ApprovalService):
             return "role_permission", "role_id", "permission_id", "permission"
         raise ValueError("未知分配类型")
 
+    # 负责人 孔国涛。按最新分工标注。
     def assign(self, session, key, record_id, selected):
         table, parent, child, _ = self.relation(key)
         with self.checked(session, key) as (cursor, user_permissions, tree):
@@ -104,6 +110,7 @@ class Manager(ApprovalService):
             audit(cursor, session.user_id, "ASSIGN", table, record_id)
 
     @staticmethod
+    # 负责人 孔国涛。按最新分工标注。
     def guard(cursor):
         if not rows(
             cursor,
@@ -112,6 +119,7 @@ class Manager(ApprovalService):
         ):
             raise ValueError("至少保留一位启用的系统管理员")
 
+    # 负责人 孔国涛。按最新分工标注。
     def save(self, session, key, record_id, code, name, extra=None):
         table = TABLE[key]
         code = code.strip()
@@ -163,6 +171,7 @@ class Manager(ApprovalService):
             audit(cursor, session.user_id, action, table, record_id)
             return record_id
 
+    # 负责人 孔国涛。按最新分工标注。
     def delete(self, session, key, record_id):
         table = TABLE[key]
         with self.checked(session, ACCESS[key]) as (cursor, user_permissions, tree):

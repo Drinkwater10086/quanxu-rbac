@@ -14,12 +14,15 @@ BASE = (
 )
 
 
+# 负责人 孔国涛。按最新分工标注。
 def rows(cursor, sql, params=()):
     cursor.execute(sql, params)
     return cursor.fetchall()
 
 
+# 负责人 孔国涛。按最新分工标注。
 class Database:
+    # 负责人 孔国涛。按最新分工标注。
     def __init__(self, path=BASE / "db.ini"):
         config = configparser.ConfigParser(interpolation=None)
         if not config.read(path, encoding="utf-8-sig") or "mysql" not in config:
@@ -42,10 +45,12 @@ class Database:
             charset="utf8mb4",
         )
 
+    # 负责人 孔国涛。按最新分工标注。
     def connect(self, server=False):
         return mysql.connector.connect(**self.options, database=None if server else self.name)
 
     @contextmanager
+    # 负责人 孔国涛。按最新分工标注。
     def transaction(self, server=False):
         with self.connect(server) as connection, connection.cursor(buffered=True) as cursor:
             try:
@@ -57,6 +62,7 @@ class Database:
                 connection.rollback()
                 raise
 
+    # 负责人 孔国涛。按最新分工标注。
     def initialize(self):
         """两个窗口同时启动时，先取得锁的窗口负责准备数据库。"""
         local = self.options["host"] in ("localhost", "127.0.0.1")
@@ -71,6 +77,7 @@ class Database:
             self.import_scripts(cursor)
             self.prepare_files(cursor)
 
+    # 负责人 孔国涛。按最新分工标注。
     def prepare_files(self, cursor):
         # 同一初始化锁下只安装一次，之后保留管理员的分配。
         if rows(cursor, "SELECT id FROM menu WHERE route='files.read'"):
@@ -85,6 +92,7 @@ class Database:
         cursor.execute("""INSERT INTO menu(parent_id,permission_id,label,route,sort_order)
             SELECT NULL,id,'示例文件夹','files.read',40 FROM permission WHERE code='FILE_READ'""")
 
+    # 负责人 孔国涛。按最新分工标注。
     def acquire_lock(self, cursor):
         # 只锁当前库的初始化流程。连接关闭时 MySQL 自动释放锁。
         cursor.execute("SELECT GET_LOCK(SHA2(CONCAT('quanxu:',%s),256), 5)", (self.name,))
@@ -92,6 +100,7 @@ class Database:
         if lock_result != 1:
             raise ValueError("另一窗口正在初始化，请稍后重试")
 
+    # 负责人 孔国涛。按最新分工标注。
     def select_database(self, cursor, local):
         quoted = f"`{self.name}`"
         try:
@@ -102,6 +111,7 @@ class Database:
             cursor.execute(f"CREATE DATABASE {quoted} CHARACTER SET utf8mb4")
             cursor.execute(f"USE {quoted}")
 
+    # 负责人 孔国涛。按最新分工标注。
     def has_existing_data(self, cursor):
         tables = {r[0] for r in rows(cursor, "SHOW TABLES")}
         required = set(
@@ -113,6 +123,7 @@ class Database:
             return True
         return False
 
+    # 负责人 孔国涛。按最新分工标注。
     def import_scripts(self, cursor):
         for file in ["schema.sql", "seed.sql", "migrations/001_request_module.sql"]:
             script = (BASE / "sql" / file).read_text(encoding="utf-8-sig")

@@ -14,6 +14,7 @@ from menus import ROUTES, USERS, ROLES, ASSIGN, PERMISSIONS, REQUESTS, REVIEW, G
 from management import Manager, LIST, GROUP
 
 
+# 负责人 肖航。按最新分工标注。
 def date(text):
     if not text.strip():
         return None
@@ -23,7 +24,9 @@ def date(text):
         raise ValueError("时间格式应为 2026-12-31 18:00:00（UTC）")
 
 
+# 负责人 章景鸿、孔国涛、肖航（公共界面衔接）。按最新分工标注。
 class App(BackgroundTasks):
+    # 负责人 章景鸿、孔国涛、肖航（公共界面衔接）。按最新分工标注。
     def __init__(self, db=None):
         self.root = tk.Tk()
         self.root.title("权序 · 用户角色权限管理系统")
@@ -39,15 +42,19 @@ class App(BackgroundTasks):
         self.body.pack(fill="both", expand=True)
         self.show_login()
 
+    # 负责人 章景鸿、孔国涛、肖航（公共界面衔接）。按最新分工标注。
     def error(self, msg):
         self.status.set(msg)
         messagebox.showerror("操作未完成", msg, parent=self.root)
 
+    # 负责人 章景鸿、孔国涛、肖航（公共界面衔接）。按最新分工标注。
     def reset(self):
         for widget in self.body.winfo_children():
             widget.destroy()
 
+    # 负责人 章景鸿、孔国涛、肖航（公共界面衔接）。按最新分工标注。
     def button(self, parent, text, command):
+        # 负责人 章景鸿、孔国涛、肖航（公共界面衔接）。按最新分工标注。
         def call():
             if self.busy:
                 return
@@ -60,6 +67,7 @@ class App(BackgroundTasks):
         b.pack(side="left", padx=3)
         return b
 
+    # 负责人 章景鸿。按最新分工标注。
     def show_login(self):
         self.reset()
         self.filters = ()
@@ -80,12 +88,15 @@ class App(BackgroundTasks):
         ttk.Button(box, text="检查连接 / 初始化", command=self.setup).pack(fill="x")
         self.setup()
 
+    # 负责人 孔国涛。按最新分工标注。
     def setup(self):
+        # 负责人 孔国涛。按最新分工标注。
         def prepare():
             db = self.db or Database()
             db.initialize()
             return Manager(db)
 
+        # 负责人 孔国涛。按最新分工标注。
         def ready(service):
             self.service = service
             self.status.set("数据库就绪，请输入系统账号")
@@ -93,6 +104,7 @@ class App(BackgroundTasks):
         self.service = None
         self.task(prepare, ready)
 
+    # 负责人 章景鸿。按最新分工标注。
     def login(self, event=None):
         if self.busy:
             return
@@ -101,6 +113,7 @@ class App(BackgroundTasks):
         username, password = self.user.get(), self.password.get()
         self.password.delete(0, "end")
 
+        # 负责人 章景鸿。按最新分工标注。
         def entered(session):
             if not session:
                 return self.error("账号、密码或账号状态不正确")
@@ -109,6 +122,7 @@ class App(BackgroundTasks):
 
         self.task(partial(self.service.login, username, password), entered)
 
+    # 负责人 章景鸿。按最新分工标注。
     def refresh(self):
         self.reset()
         top = ttk.Frame(self.body)
@@ -124,9 +138,11 @@ class App(BackgroundTasks):
         self.content.pack(fill="both", expand=True)
         self.task(partial(self.service.menus, self.session), self.draw_menu)
 
+    # 负责人 章景鸿。按最新分工标注。
     def draw_menu(self, result):
         codes, tree = result
 
+        # 负责人 章景鸿。按最新分工标注。
         def fill(menu, nodes):
             for _, label, route, child_menus in nodes:
                 if child_menus:
@@ -152,12 +168,14 @@ class App(BackgroundTasks):
         ).pack(pady=50)
         ttk.Label(self.content, text="有效权限  " + ", ".join(sorted(codes)), wraplength=750).pack()
 
+    # 负责人 章景鸿。按最新分工标注。
     def open(self, key, opening=True):
         self.task(
             partial(self.service.page, self.session, key, self.filters, opening),
             partial(self.render, key),
         )
 
+    # 负责人 章景鸿、孔国涛、肖航（公共界面衔接）。按最新分工标注。
     def render(self, key, data):
         for w in self.content.winfo_children():
             w.destroy()
@@ -172,6 +190,7 @@ class App(BackgroundTasks):
         self.draw_toolbar(key)
         self.draw_table(key, data)
 
+    # 负责人 肖航。按最新分工标注。
     def draw_notice(self, original, writable):
         mode = "可编辑" if writable else "只读"
         ttk.Label(self.content, text=f"示例文件夹 / 公告.txt    ·    {mode}").pack(anchor="w")
@@ -181,10 +200,12 @@ class App(BackgroundTasks):
         if not writable:
             editor.configure(state="disabled")
 
+        # 负责人 肖航。按最新分工标注。
         def save():
             content = editor.get("1.0", "end-1c")
             self.task(partial(self.service.save_notice, self.session, original, content), saved)
 
+        # 负责人 肖航。按最新分工标注。
         def saved(_):
             self.open("files.read", False)
 
@@ -194,6 +215,7 @@ class App(BackgroundTasks):
             self.button(bar, "保存公告", save)
         self.button(bar, "重新读取", partial(self.open, "files.read", False))
 
+    # 负责人 孔国涛、肖航（按管理、申请审计及文件业务分支）。按最新分工标注。
     def draw_toolbar(self, key):
         bar = ttk.Frame(self.content)
         bar.pack(fill="x", pady=8)
@@ -237,6 +259,7 @@ class App(BackgroundTasks):
             self.button(bar, "清空条件", partial(self.filter, True))
             ttk.Label(bar, text="最多显示最近 200 条").pack(side="right")
 
+    # 负责人 孔国涛、肖航（按管理、申请审计及文件业务分支）。按最新分工标注。
     def draw_table(self, key, data):
         search = tk.StringVar()
         field = ttk.Entry(self.content, textvariable=search)
@@ -259,6 +282,7 @@ class App(BackgroundTasks):
             table.configure(**{axis + "scrollcommand": scroll.set})
         table.pack(fill="both", expand=True)
 
+        # 负责人 孔国涛、肖航（按管理、申请审计及文件业务分支）。按最新分工标注。
         def populate(*_):
             table.delete(*table.get_children())
             self.records = {}
@@ -271,18 +295,22 @@ class App(BackgroundTasks):
         search.trace_add("write", populate)
         populate()
 
+    # 负责人 孔国涛、肖航（按管理、申请审计及文件业务分支）。按最新分工标注。
     def selected(self):
         selection = self.table.selection()
         if not selection:
             raise ValueError("请先选择一条记录")
         return self.records[selection[0]]
 
+    # 负责人 孔国涛、肖航（按管理、申请审计及文件业务分支）。按最新分工标注。
     def change(self, key, work):
         self.task(work, lambda _: self.open(key, False))
 
+    # 负责人 孔国涛、肖航（按管理、申请审计及文件业务分支）。按最新分工标注。
     def edit(self, key, row=None):
         record_id = row[0] if row else None
 
+        # 负责人 孔国涛、肖航（按管理、申请审计及文件业务分支）。按最新分工标注。
         def show(result):
             options, selected = result
             labels = {f"{i} · {name}": i for i, name in options}
@@ -326,14 +354,17 @@ class App(BackgroundTasks):
         else:
             show(([], set()))
 
+    # 负责人 孔国涛。按最新分工标注。
     def remove(self, key):
         row = self.selected()
         if messagebox.askyesno("确认删除", f"删除 {row[1]}？", parent=self.root):
             self.change(key, partial(self.service.delete, self.session, key, row[0]))
 
+    # 负责人 孔国涛。按最新分工标注。
     def assign(self, key):
         row = self.selected()
 
+        # 负责人 孔国涛。按最新分工标注。
         def show(result):
             selected = Picker(self.root, "分配给 " + str(row[1]), *result).result
             if selected is not None:
@@ -341,6 +372,7 @@ class App(BackgroundTasks):
 
         self.task(partial(self.service.choices, self.session, key, row[0]), show)
 
+    # 负责人 肖航。按最新分工标注。
     def review(self, approve):
         row = self.selected()
         if row[3] != "PENDING":
@@ -359,11 +391,13 @@ class App(BackgroundTasks):
             return
         self.change(REVIEW, partial(self.service.review, self.session, row[0], approve, expiry))
 
+    # 负责人 肖航。按最新分工标注。
     def revoke(self):
         row = self.selected()
         if messagebox.askyesno("确认撤销", f"撤销 {row[1]} 的 {row[2]} 授权？", parent=self.root):
             self.change(GRANTS, partial(self.service.revoke, self.session, row[0]))
 
+    # 负责人 肖航。按最新分工标注。
     def filter(self, clear=False):
         if clear:
             self.filters = ()
@@ -389,6 +423,7 @@ class App(BackgroundTasks):
             self.filters = tuple(v.strip() for v in values)
         self.open(AUDIT, False)
 
+    # 负责人 章景鸿、孔国涛、肖航（公共界面衔接）。按最新分工标注。
     def run(self):
         try:
             self.root.mainloop()

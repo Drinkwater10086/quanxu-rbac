@@ -4,7 +4,9 @@ from audit import audit
 from menus import REQUESTS, REVIEW, GRANTS
 
 
+# 负责人 肖航。按最新分工标注。
 class ApprovalService(Services):
+    # 负责人 肖航。按最新分工标注。
     def submit(self, session, permission_id, reason):
         reason = reason.strip()
         if not 1 <= len(reason) <= 500:
@@ -28,6 +30,7 @@ class ApprovalService(Services):
             audit(cursor, session.user_id, "REQUEST_SUBMIT", "REQUEST", request_id)
             return request_id
 
+    # 负责人 肖航。按最新分工标注。
     def review(self, session, request_id, approve, expiry=None):
         with self.checked(session, REVIEW) as (cursor, _, visible_menus):
             found = rows(
@@ -59,6 +62,7 @@ class ApprovalService(Services):
                 audit(cursor, session.user_id, "GRANT_CREATE", "GRANT", cursor.lastrowid)
             audit(cursor, session.user_id, status, "REQUEST", request_id)
 
+    # 负责人 肖航。按最新分工标注。
     def revoke(self, session, grant_id):
         with self.checked(session, GRANTS) as (cursor, _, visible_menus):
             cursor.execute(
