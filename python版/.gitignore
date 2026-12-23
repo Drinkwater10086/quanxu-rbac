@@ -1,0 +1,3 @@
+db.ini
+__pycache__/
+*.log
