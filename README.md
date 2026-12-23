@@ -1,5 +1,13 @@
 # 权序
 
+## 当前 Python 桌面版
+
+最新 Python 源码在 [python版](python版/) 目录。运行方式见 [Python 使用说明](python版/README.md)，最新职责见 [分工说明](python版/分工说明.md)。AI 处理前请阅读 [工作规则](python版/AGENTS.md)。
+
+在 python版 目录安装 requirements.txt 中的依赖，按 db.example.ini 创建本机 db.ini，启动 MySQL 后运行 python app.py。个人数据库配置不得提交。
+
+下面保留历史 Java 版本的运行说明。
+
 1. 在项目根目录运行 `mvn clean verify`。构建使用 JDK 21。若终端找不到 `mvn`，也可在 IntelliJ IDEA 的 Maven 工具窗口运行 `clean` 和 `verify`，Maven Runner 的 JDK 设为 21。
 2. 在 IDE 中打开 `pom.xml`，以项目根目录为运行目录，启动 `com.quanxu.rbac.App`。
 3. 在空白 MySQL 8.4 开发库中执行 [sql/schema.sql](sql/schema.sql)。需要演示数据时，再执行一次 [sql/seed.sql](sql/seed.sql)。执行前用 `SELECT DATABASE();` 确认当前是可重建的开发库。
