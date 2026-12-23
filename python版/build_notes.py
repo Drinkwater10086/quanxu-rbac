@@ -145,6 +145,7 @@ poll()|第一次检查后台任务是否完成
 """
 rules = [line.split("|",1) for line in notes.strip().splitlines()]
 
+# 负责人 章景鸿（个人文档工具）。按最新分工标注。
 def extract(file, name):
     source = (base / (file + ".py")).read_text(encoding="utf-8")
     node = ast.parse(source)
@@ -152,6 +153,12 @@ def extract(file, name):
         node = next(item for item in node.body if getattr(item,"name",None)==part)
     first = min([node.lineno] + [d.lineno for d in node.decorator_list])
     lines = dedent("\n".join(source.splitlines()[first-1:node.end_lineno])).splitlines()
+    if name == "Manager.page":
+        # 只摘录本人文件分支，省略其他业务页面的查询。
+        lines = lines[:next(i for i,line in enumerate(lines) if "query = LIST" in line)]
+        start = next(i for i,line in enumerate(lines) if "if key == DEMO" in line)
+        end = next(i for i,line in enumerate(lines) if 'if key == "files.read"' in line)
+        lines = lines[:start] + lines[end:]
     inside = False
     for line in lines:
         if line.count('"""') % 2:
@@ -164,10 +171,114 @@ def extract(file, name):
                 break
         yield line
 
-out = ["# 章景鸿 · 权序 Python 学习笔记 · 2.1", "",
-"只讲我负责的数据库准备、登录、权限判断和窗口衔接。代码取自当前版本，方法按阅读顺序摘录。", "",
-"第一次读可以从第 5 次登录开始。看懂用户是谁，再读第 6～8 次，理解他能做什么。", "",
+lessons.extend([
+("安装文件权限与菜单","无 · 新加的","database:Database.prepare_files","为什么每次启动不会重新分配权限？","菜单 files.read 已存在就直接结束。首次安装补 FILE_READ、FILE_WRITE 和管理员权限关联，普通用户仍需角色分配或个人授权。这个检查仅以菜单是否存在判断，不能修复被手动破坏的安装。"),
+("打开与保存文件前检查","无 · 新加的","management:Manager.page Manager.save_notice","只读用户能否绕过按钮直接保存？","page 中 files.read 分支通过统一检查后读取文件。save_notice 再次检查当前身份、查看权限和 FILE_WRITE。隐藏保存按钮只是界面效果，真正阻止修改的是服务中的检查。page 还包含其他人的页面数据代码，本节只读 files.read 分支。"),
+("读取与替换公告","无 · 新加的","file_demo:notice_path read_notice write_notice","为什么保存时要带上原文？","原文用于发现打开后其他人已经改过文件的情况。内容不同就拒绝覆盖。但这不是文件锁，两个窗口恰好同时检查仍可能相互覆盖。先写临时文件再替换，能减少写到一半留下半份公告的风险。"),
+("文件窗口怎样衔接","无 · 新加的","app:App.draw_notice","撤销修改权限时为什么旧编辑框仍可输入？","界面记录的是上次打开时的权限。用户点击保存，服务会重新查询权限并拒绝。重新读取后，界面才变为只读。")
+])
+rules = [
+("if rows(cursor, \"SELECT id FROM menu", "已安装文件菜单时跳过，保留管理员后续的权限分配"),
+("if \"FILE_WRITE\" not in", "每次保存重新核对修改权限，缺少就拒绝"),
+("write_notice(original", "核对文件是否变化，再把输入内容写入公告"),
+("target = BASE", "固定操作程序目录下的公告，不接受界面传入任意路径"),
+("if target.resolve()", "拒绝路径指向别处或具有多个硬链接的文件，文件不存在时也会报错"),
+("return notice_path()", "找到固定公告并读取文字，兼容 UTF-8 开头的 BOM"),
+("if read_notice()", "当前磁盘内容与打开时不同就停止，提醒用户重读"),
+("with NamedTemporaryFile", "先在同目录建立临时文件，退出 with 时关闭它"),
+("temp.write", "把新内容先完整写入临时文件"),
+("Path(temp.name).replace", "用完整的新文件替换原公告"),
+("Path(temp.name).unlink", "如果替换失败仍有临时文件，就清理它"),
+("editor.insert", "将查询得到的公告放进文本框"),
+("editor.configure(state", "只读账号不能在文本框里输入"),
+("content = editor.get", "取出输入的全部文字，跳过 Tk 自动附加的最后一个换行"),
+("self.task(partial(self.service.save_notice", "后台重新检查权限并保存，成功后运行 saved 重读公告"),
+('if key == "files.read"', "下面这个分支对应自己的文件页面，其他分支属于其他业务"),
+("content = read_notice", "权限检查通过后才读取公告"),
+("return content,", "把公告内容和是否可修改两个结果交给窗口"),
+] + rules
+# 个人范围内的界面语句按实际作用解释。
+rules = [
+("self.filters = ()", "清除上次审计页面的筛选条件，避免换用户后沿用"),
+("box = ttk.Frame", "建立放置账号框、密码框和按钮的区域"),
+("box.pack", "让登录区域在窗口空余位置居中"),
+("self.user = ttk.Entry", "创建账号输入框，后面通过 get 取出文字"),
+("self.password = ttk.Entry", "创建密码框，用星号遮住显示内容"),
+("self.user.focus_set", "让光标起初位于账号框"),
+('ttk.Button(box, text="登录"', "按钮点击时调用本窗口的 login"),
+('ttk.Button(box, text="检查连接', "按钮调用孔国涛维护的 setup 重新准备数据库"),
+("if self.session:", "回登录页前如果仍有登录身份，就先通知服务退出"),
+("self.button(top,", "建立退出或刷新按钮，并绑定对应的方法"),
+("self.nav = ttk.Frame", "建立上方菜单区域"),
+("self.content = ttk.Frame", "建立显示具体业务页面的区域"),
+("for _, label, route, child_menus", "取显示文字、页面名和下级菜单，当前显示过程不使用编号"),
+("child = tk.Menu", "创建当前分类的下拉菜单容器"),
+("fill(menu, child_menus)", "把这个分类下的可见项目填进下拉菜单"),
+("if child_menus:", "还有可见下级时，创建可展开的分类"),
+("if route:", "当前项有页面名时，建立可以点击打开页面的项目"),
+("return None", "这次登录没有通过，把 None 交给界面处理"),
+] + rules
+# 新分工下，个人笔记只保留登录、会话、权限、菜单和窗口衔接。
+lessons = [
+("登录与退出","2、8、9 · 保留","authorized:Session Services.login Services.logout","登录成功后记住什么？","保存用户编号和用户名。查不到账号、账号停用或密码不匹配就返回 None。密码算法和数据库事务由孔国涛维护，我调用这些工具。"),
+("登录界面","14、15 · 保留","app:App.show_login App.login","输错密码会进入主界面吗？","不会。后台返回 None 时显示失败，只有拿到 Session 才执行 refresh。后台任务工具由肖航维护。"),
+("显示已筛选的菜单","16、17、18 · 保留界面部分","app:App.refresh App.draw_menu App.open","我需要自己计算用户权限吗？","孔国涛计算有效权限，肖航筛选菜单并维护访问检查。我接收菜单树并显示，点击页面时调用统一服务。递归显示只需理解当前分类和下级菜单。")
+]
+out = ["# 章景鸿 · 权序 Python 学习笔记 · 2.2", "",
+"按最新分工，只讲我保留的登录、会话、退出和菜单显示。数据库、密码工具、权限 SQL 由孔国涛负责，菜单筛选、统一检查、后台任务和文件读写由肖航负责。代码取自当前版本，方法按阅读顺序摘录。文件操作在应用内检查权限，文件资源管理器按 Windows 自身权限访问。", "",
+"按六次阅读理解登录、菜单显示、列表操作和输入窗口。复杂工具只需理解输入输出。", "",
 "窗口负责收集输入和显示结果。服务负责判断能否操作。数据库负责保存和查询记录。partial 会先记住函数和参数，等点击按钮或后台开始工作时才执行。", ""]
+out += """
+## 项目树与最新分工
+
+本表表示后续维护、学习与答辩责任。历史提交作者保持原记录。
+
+```text
+python版/
+├── authorized.py          【章景鸿、孔国涛、肖航】依次负责登录会话、权限 SQL、checked 与 menus
+├── menus.py               【肖航】菜单筛选、页面与权限对应
+├── passwords.py           【孔国涛】密码计算与核对工具，章景鸿调用
+├── database.py            【孔国涛】连接、事务、初始化、安装文件权限
+├── db.example.ini         【孔国涛】数据库配置模板
+├── update_demo_accounts.py【孔国涛】演示账号维护
+├── management.py          【孔国涛、肖航】管理业务，以及文件和申请审计分支
+├── approval.py            【肖航】申请、审批、撤销
+├── audit.py               【肖航】日志接口
+├── file_demo.py           【肖航】文件读取、路径检查和保存
+├── app.py                 【章景鸿、孔国涛、肖航】登录菜单、管理、申请审计文件界面
+├── queries.py             【孔国涛、肖航】管理列表与申请审计列表
+├── dialogs.py             【章景鸿】输入表单与多选窗口
+├── background.py          【肖航】后台任务
+├── core.py                【章景鸿、孔国涛、肖航】修改各自接口对应的兼容导入
+├── test_isolated.py       【章景鸿、孔国涛、肖航】各自维护所属业务测试
+├── requirements.txt       【章景鸿、孔国涛、肖航】新增依赖者更新，章景鸿审核
+├── .gitignore             【章景鸿、孔国涛、肖航】新增本地文件者补充，章景鸿审核
+├── db.ini                 【各自本机】数据库连接信息
+├── 示例文件夹/
+│   └── 公告.txt           【肖航】读写演示资源
+└── sql/                   【孔国涛、肖航】孔国涛协调基础表和初始数据，肖航负责申请授权审计脚本
+```
+
+| 负责人 | app.py 与共同服务文件内的范围 |
+|---|---|
+| 章景鸿 | show_login、login、refresh、draw_menu、open 及登录后的身份衔接 |
+| 孔国涛 | setup，用户角色权限管理界面，management.py 的 save、delete、assign、relation、guard 和对应列表 |
+| 肖航 | draw_notice、render 文件分支、save_notice、page 文件分支，以及申请、审批、撤销和审计界面 |
+| 章景鸿、孔国涛、肖航 | 公共布局和控件按所改业务配合联调，后台任务实现由肖航维护 |
+
+孔国涛接手数据库连接、初始化、事务、密码工具和 get_user_permissions 多表查询。肖航接手 menu_tree、flatten、checked、menus、background.py 和文件读写。章景鸿保留 Services.login、logout、Session 及登录和菜单显示界面，继续审核合并。集成和测试由三人共同完成。
+
+## 新增的界面分工
+
+新增分工为章景鸿负责 dialogs.py 的 Form、Picker 全部方法，以及 app.py 的 error、reset、button、draw_toolbar、draw_table、selected、change 和相应内部函数。孔国涛和肖航继续维护被调用的业务服务。
+
+## 分次阅读目录
+""".strip().splitlines() + [""]
+lessons.extend([
+("列表与操作提示","新增接手","app:App.error App.reset App.button App.draw_toolbar App.draw_table App.selected App.change","未选记录就操作会怎样？","selected 检查选中项，没有选中就给出提示。draw_table 只搜索已加载的数据，change 成功后重新读取页面。业务 SQL 由另外两位维护。"),
+("输入表单","新增接手","dialogs:Form","怎样得到用户填写内容？","body 创建输入控件，apply 读取它们的文字，放进 result。业务窗口收到结果再交给对应服务。"),
+("多选窗口","新增接手","dialogs:Picker","多选结果是什么？","选项由编号和文字组成，界面显示文字，apply 把所选项的编号收进集合，交给分配服务。")
+])
 for i,(title,*_) in enumerate(lessons,1):
     out.append(f"- [第 {i} 次 · {title}](#part-{i})")
 for i,(title,old,selection,question,answer) in enumerate(lessons,1):
@@ -176,4 +287,51 @@ for i,(title,old,selection,question,answer) in enumerate(lessons,1):
     for name in names.split():
         out.extend([f"### {name}","","~~~python",*extract(file,name),"~~~",""])
     out.append("**核对答案**　"+answer)
+out.extend("""
+
+## 用一次实际登录串起来
+
+假设账号框输入 alice，密码框输入 123456。
+
+| 步骤 | 数据或结果 | 对应代码 |
+|---|---|---|
+| 1 | 从两个框取出文字 | App.login |
+| 2 | 后台查询账号，可能得到 (2, 'alice', '校验串', 'ACTIVE') | Services.login |
+| 3 | 将四列分别放进 user_id、username、saved_password、status | 元组拆分 |
+| 4 | 账号启用且 matches 返回 True | 登录条件通过 |
+| 5 | 写成功日志并创建 Session(2, 'alice') | 服务记住身份 |
+| 6 | entered 收到同一个 Session | 窗口记住身份 |
+| 7 | refresh 请求当前菜单，draw_menu 显示结果 | 菜单界面 |
+| 8 | 点击某项，把页面名和身份交给服务 | App.open |
+| 9 | 退出时服务和窗口都设为 None | logout、show_login |
+
+密码错误时第 4 步不能通过，返回 None。entered 显示错误，本次不会执行 refresh。
+
+## 我调用的接口
+
+| 接口 | 我传入什么 | 收到什么或产生什么结果 | 实现负责人 |
+|---|---|---|---|
+| transaction | 通过 with 使用 | 取得查询工具，结束时保存或撤回 | 孔国涛 |
+| matches | 输入密码、保存的校验串 | True 或 False | 孔国涛 |
+| audit | 操作者、动作、对象和结果 | 写日志 | 肖航 |
+| task | 要执行的函数、完成后处理函数 | 把成功结果交给完成函数，出错时提示 | 肖航 |
+| menus | 当前 Session | 权限码集合、已筛选菜单树 | 肖航，权限查询由孔国涛提供 |
+| page | Session、页面名、筛选条件、是否记录打开 | 通过检查后返回页面数据 | 相应业务负责人 |
+
+## 菜单显示例子
+
+假设服务返回一条顶层分类，结构为 (1, '权限验证', None, [(2, '示范入口', 'demo.access', [])])。
+
+顶层项目没有页面名，但有一个孩子，因此创建下拉分类。孩子的页面名是 demo.access，下级列表为空，因此创建点击项。partial(self.open, route) 在创建点击项时记住该页面名，点击时再调用 open。
+
+这里的循环负责把已筛选的数据变成界面。哪些用户能得到这条数据由另外两位维护的权限与菜单服务决定。
+
+## 三次阅读后的自查
+
+1. 为什么有 App.login 和 Services.login 两个同名方法？前者取输入并处理界面，后者核对账号并返回身份。
+2. 为什么有两处 self.session？一个属于窗口对象，一个属于服务对象。成功登录时它们引用同一个 Session，退出要分别清除。
+3. frozen=True 有什么作用？创建 Session 后不能直接重新赋值它的字段，但它本身不完成数据库权限检查。
+4. 开页面一定成功吗？服务仍可能因权限变化或数据库错误拒绝，成功取得数据后才显示页面。
+5. 源码行尾注释会改变程序吗？本笔记的代码是阅读摘录，实际运行使用 .py 文件。
+""".strip().splitlines())
 (base/"章景鸿负责部分学习笔记.md").write_text("\n".join(out)+"\n",encoding="utf-8")

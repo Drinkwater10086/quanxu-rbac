@@ -10,6 +10,7 @@
 - app.py 中的 show_login、login、refresh、draw_menu、open。
 - 登录界面收集输入、判断返回结果、保存和清除会话、显示已筛选菜单以及调用页面服务。
 - 代码审核与合并。
+- 新增分工为章景鸿负责 dialogs.py 的 Form、Picker 全部方法，以及 app.py 的 error、reset、button、draw_toolbar、draw_table、selected、change 和相应内部函数。孔国涛和肖航继续维护被调用的业务服务。
 
 章景鸿调用数据库、密码、审计和后台任务等工具时，个人讲解以工具的用途、输入输出和调用流程为主。调用某个工具不代表该工具的复杂实现属于章景鸿。
 
@@ -33,7 +34,7 @@
 
 ## 共同内容
 
-authorized.py 和 app.py 由章景鸿、孔国涛、肖航按上述函数维护。management.py、queries.py、dialogs.py 由孔国涛和肖航按管理及申请审计文件业务划分。数据库脚本由孔国涛协调，肖航维护申请授权审计相关内容。三人各测各自功能，一起联调与验收，章景鸿审核并发布。不得只写“共同”而省略参与者与范围，不能将整个 app.py 或 authorized.py 都归给章景鸿。
+authorized.py 和 app.py 由章景鸿、孔国涛、肖航按上述函数维护。dialogs.py 由章景鸿维护。management.py、queries.py 由孔国涛和肖航按管理及申请审计文件业务划分。数据库脚本由孔国涛协调，肖航维护申请授权审计相关内容。三人各测各自功能，一起联调与验收，章景鸿审核并发布。不得只写“共同”而省略参与者与范围，不能将整个 app.py 或 authorized.py 都归给章景鸿。
 
 ## 修改和说明要求
 
